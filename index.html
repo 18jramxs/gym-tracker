@@ -940,16 +940,62 @@ body::after {
   font-family: var(--font-mono); -webkit-appearance: none;
 }
 
-.macros-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; }
-.macro-item {
-  background: rgba(255,255,255,0.035);
-  border: 1px solid var(--border);
-  border-radius: var(--r-sm);
-  padding: 14px 8px; text-align: center;
-}
 .macro-val { font-family: var(--font-disp); font-size: 28px; color: var(--text); line-height: 1; }
-.macro-unit { font-size: 10px; color: var(--text-3); font-family: var(--font-mono); margin-top: 2px; }
-.macro-lbl  { font-size: 10px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 6px; font-weight: 700; }
+.macro-val small { font-size: 12px; font-family: var(--font-mono); color: var(--text-3); margin-left: 3px; font-weight: 400; }
+.macro-val.ok   { color: var(--green); }
+.macro-val.warn { color: var(--amber); }
+
+/* Fila etiqueta + input de la tarjeta de Calorías (gasto/ingesta, una por fila) */
+.cal-field-row { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
+.cal-field-lbl { width: 56px; flex-shrink: 0; font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+
+/* Chequeo de kcal de los macros frente a la ingesta registrada */
+.macro-check {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  font-size: 11px; color: var(--text-3); font-family: var(--font-mono);
+  margin: 0 0 10px;
+}
+.macro-check.warn { color: var(--amber); }
+.macro-check-use {
+  background: transparent; border: 1px solid var(--border-3); border-radius: 100px;
+  color: var(--text-2); font-size: 10px; font-weight: 700; padding: 5px 10px;
+  cursor: pointer; font-family: inherit; flex-shrink: 0;
+}
+.macro-check-use:active { transform: scale(0.95); }
+
+/* Barras de rango del tracker de macros — zona objetivo + marca del día,
+   verde dentro del rango, ámbar fuera, nunca rojo (ver C4 del prompt). */
+.macro-range-row { margin: 16px 0; }
+.macro-range-row:first-child { margin-top: 2px; }
+.macro-range-hdr { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 9px; }
+.macro-range-name { font-size: 10px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.6px; font-weight: 800; }
+.macro-range-track { position: relative; height: 8px; margin-bottom: 7px; background: rgba(255,255,255,0.05); border-radius: 100px; }
+.macro-range-zone { position: absolute; top: 0; height: 100%; border-radius: 100px; background: rgba(255,255,255,0.14); }
+.macro-range-zone.ok   { background: var(--green-bg); }
+.macro-range-zone.warn { background: var(--amber-bg); }
+.macro-range-marker {
+  position: absolute; top: 50%; width: 13px; height: 13px; margin-left: -6.5px;
+  border-radius: 50%; transform: translateY(-50%);
+  background: var(--text-3); border: 2px solid var(--bg);
+  animation: popIn 0.32s cubic-bezier(0.16,1,0.3,1);
+}
+.macro-range-marker.ok   { background: var(--green); }
+.macro-range-marker.warn { background: var(--amber); }
+.macro-range-sub { font-size: 10.5px; color: var(--text-3); font-family: var(--font-mono); text-align: center; }
+.macros-streak {
+  text-align: center; font-size: 12px; color: var(--text-3); font-family: var(--font-mono);
+  margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--border);
+}
+
+/* Objetivos de macros (Ajustes) — mismo idioma visual que .paso-row */
+.macroobj-row { padding: 11px 16px; border-top: 1px solid var(--border); }
+.macroobj-row:first-of-type { border-top: none; }
+.macroobj-name { display: block; font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 8px; }
+.macroobj-inputs { display: flex; align-items: center; gap: 8px; }
+.macroobj-input { width: 60px; text-align: center; flex-shrink: 0; }
+.macroobj-dash { color: var(--text-3); flex-shrink: 0; }
+.macroobj-unit { font-size: 11px; color: var(--text-3); font-family: var(--font-mono); margin-left: 2px; }
+.macroobj-total { font-size: 11px; color: var(--text-3); font-family: var(--font-mono); margin-top: 7px; }
 
 /* Etapa badge */
 .etapa-badge {
@@ -2209,14 +2255,16 @@ input:focus, select:focus, textarea:focus {
   <div class="fisico-card">
     <div class="sec-hdr">
       <div class="sec-icon" style="background:rgba(255,107,0,0.08);border-color:rgba(255,107,0,0.22)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--orange)" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
-      <div><div class="sec-title">Macros estimados</div><div class="sec-sub">1.2g prot/kg · 0.5g grasa/kg</div></div>
+      <div><div class="sec-title">Macros</div><div class="sec-sub">Objetivo diario</div></div>
     </div>
     <div class="sec-body">
-      <div class="macros-grid">
-        <div class="macro-item"><div class="macro-val" id="macro-prot">—</div><div class="macro-unit">g</div><div class="macro-lbl">Proteínas</div></div>
-        <div class="macro-item"><div class="macro-val" id="macro-grasa">—</div><div class="macro-unit">g</div><div class="macro-lbl">Grasas</div></div>
-        <div class="macro-item"><div class="macro-val" id="macro-carbs" style="font-size:12px;padding-top:8px">Hasta<br>completar</div><div class="macro-unit"></div><div class="macro-lbl">Carbos</div></div>
+      <div class="pill-row" id="macros-period-row">
+        <button class="pill active" onclick="setMacrosPeriod('hoy',this)">HOY</button>
+        <button class="pill" onclick="setMacrosPeriod('7d',this)">7 DÍAS</button>
+        <button class="pill" onclick="setMacrosPeriod('mes',this)">MES</button>
       </div>
+      <div id="macros-bars"></div>
+      <div class="macros-streak" id="macros-streak"></div>
     </div>
   </div>
 
@@ -2228,12 +2276,30 @@ input:focus, select:focus, textarea:focus {
     <div class="sec-body">
       <label class="sr-only" for="cal-date">Fecha de calorías</label>
       <div class="f-row" style="margin-bottom:10px"><input type="date" id="cal-date" class="date-input" style="flex:1" onchange="renderCalSection()"></div>
-      <div class="f-row">
-        <button class="sign-btn neg" id="cal-sign" onclick="toggleCalSign()">−</button>
-        <label class="sr-only" for="cal-input">Calorías (déficit o superávit)</label>
-        <input type="number" inputmode="numeric" class="f-input" id="cal-input" placeholder="kcal" min="0" max="20000">
-        <button class="f-btn" onclick="saveCal()">Guardar</button>
+      <div class="cal-field-row">
+        <span class="cal-field-lbl">Gasto</span>
+        <label class="sr-only" for="cal-gasto">Gasto calórico</label>
+        <input type="number" inputmode="numeric" class="f-input" id="cal-gasto" placeholder="kcal" min="0" max="20000" oninput="updateCalDesvioDisplay()">
       </div>
+      <div class="cal-field-row">
+        <span class="cal-field-lbl">Ingesta</span>
+        <label class="sr-only" for="cal-ingesta">Ingesta calórica</label>
+        <input type="number" inputmode="numeric" class="f-input" id="cal-ingesta" placeholder="kcal" min="0" max="20000" oninput="updateCalDesvioDisplay();updateMacroKcalCheck()">
+      </div>
+      <div class="semana-row"><span class="semana-lbl">Desvío</span><span class="semana-val" id="cal-desvio">—</span></div>
+      <div class="f-row" style="margin-top:14px">
+        <label class="sr-only" for="macro-p-input">Proteína en gramos</label>
+        <input type="number" inputmode="decimal" class="f-input" id="macro-p-input" placeholder="Prote g" min="0" max="900" oninput="updateMacroKcalCheck()">
+        <label class="sr-only" for="macro-c-input">Carbohidratos en gramos</label>
+        <input type="number" inputmode="decimal" class="f-input" id="macro-c-input" placeholder="Carbs g" min="0" max="900" oninput="updateMacroKcalCheck()">
+        <label class="sr-only" for="macro-g-input">Grasa en gramos</label>
+        <input type="number" inputmode="decimal" class="f-input" id="macro-g-input" placeholder="Grasa g" min="0" max="900" oninput="updateMacroKcalCheck()">
+      </div>
+      <div class="macro-check" id="macro-check" style="display:none">
+        <span id="macro-check-text"></span>
+        <button type="button" class="macro-check-use" onclick="useMacroKcalAsIngesta()">usar las de los macros</button>
+      </div>
+      <div class="f-row"><button class="f-btn full" onclick="saveCal()">Guardar</button></div>
       <button class="cal-gaps-btn" id="cal-gaps-btn" onclick="openGapsModal()">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="9.5" y1="15" x2="14.5" y2="15"/></svg>
         <span>Revisar días sin registrar</span>
@@ -2383,10 +2449,52 @@ input:focus, select:focus, textarea:focus {
   </div>
 
   <div class="sett-group">
+    <div class="sett-group-title">Objetivos de macros</div>
+    <div class="sett-note">En gramos por kilo de peso corporal. Puedes rellenar solo el mínimo, solo el máximo, o los dos — vacío es "sin objetivo".</div>
+    <div class="macroobj-row">
+      <span class="macroobj-name">Proteína</span>
+      <div class="macroobj-inputs">
+        <label class="sr-only" for="macroobj-p-min">Proteína mínima en g/kg</label>
+        <input class="ex-input macroobj-input" type="number" step="0.1" min="0" id="macroobj-p-min" placeholder="mín" onchange="updateMacroObjInput('p','min',this.value)">
+        <span class="macroobj-dash">–</span>
+        <label class="sr-only" for="macroobj-p-max">Proteína máxima en g/kg</label>
+        <input class="ex-input macroobj-input" type="number" step="0.1" min="0" id="macroobj-p-max" placeholder="máx" onchange="updateMacroObjInput('p','max',this.value)">
+        <span class="macroobj-unit">g/kg</span>
+      </div>
+      <div class="macroobj-total" id="macroobj-p-total"></div>
+    </div>
+    <div class="macroobj-row">
+      <span class="macroobj-name">Carbohidratos</span>
+      <div class="macroobj-inputs">
+        <label class="sr-only" for="macroobj-c-min">Carbohidratos mínimos en g/kg</label>
+        <input class="ex-input macroobj-input" type="number" step="0.1" min="0" id="macroobj-c-min" placeholder="mín" onchange="updateMacroObjInput('c','min',this.value)">
+        <span class="macroobj-dash">–</span>
+        <label class="sr-only" for="macroobj-c-max">Carbohidratos máximos en g/kg</label>
+        <input class="ex-input macroobj-input" type="number" step="0.1" min="0" id="macroobj-c-max" placeholder="máx" onchange="updateMacroObjInput('c','max',this.value)">
+        <span class="macroobj-unit">g/kg</span>
+      </div>
+      <div class="macroobj-total" id="macroobj-c-total"></div>
+    </div>
+    <div class="macroobj-row">
+      <span class="macroobj-name">Grasa</span>
+      <div class="macroobj-inputs">
+        <label class="sr-only" for="macroobj-g-min">Grasa mínima en g/kg</label>
+        <input class="ex-input macroobj-input" type="number" step="0.1" min="0" id="macroobj-g-min" placeholder="mín" onchange="updateMacroObjInput('g','min',this.value)">
+        <span class="macroobj-dash">–</span>
+        <label class="sr-only" for="macroobj-g-max">Grasa máxima en g/kg</label>
+        <input class="ex-input macroobj-input" type="number" step="0.1" min="0" id="macroobj-g-max" placeholder="máx" onchange="updateMacroObjInput('g','max',this.value)">
+        <span class="macroobj-unit">g/kg</span>
+      </div>
+      <div class="macroobj-total" id="macroobj-g-total"></div>
+    </div>
+  </div>
+
+  <div class="sett-group">
     <div class="sett-group-title">Peligro</div>
+    <div class="sett-note">"Empezar de cero" exporta un backup automático antes de borrar nada.</div>
     <div class="sett-row danger" onclick="clearAll()">
       <div class="sett-icon" style="background:rgba(255,69,58,0.08);border-color:rgba(255,69,58,0.22)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--red)" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg></div>
-      <span>Borrar todos los datos</span>
+      <span>Empezar de cero</span>
     </div>
   </div>
   <input type="file" id="import-file" accept=".json" style="display:none" onchange="handleImport(event)">
@@ -2564,9 +2672,10 @@ input:focus, select:focus, textarea:focus {
     <div id="gaps-editor" style="display:none;margin-top:6px;padding-top:16px;border-top:1px solid var(--border);">
       <div style="font-size:10px;color:var(--text-3);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:8px;font-weight:700;" id="gaps-editor-date"></div>
       <div class="f-row">
-        <button class="sign-btn neg" id="gaps-sign" onclick="toggleGapsSign()">−</button>
-        <label class="sr-only" for="gaps-input">Calorías (déficit o superávit) para este día</label>
-        <input type="number" inputmode="numeric" class="f-input" id="gaps-input" placeholder="kcal déficit / superávit" min="0" max="20000">
+        <label class="sr-only" for="gaps-gasto">Gasto calórico para este día</label>
+        <input type="number" inputmode="numeric" class="f-input" id="gaps-gasto" placeholder="Gasto" min="0" max="20000">
+        <label class="sr-only" for="gaps-ingesta">Ingesta calórica para este día</label>
+        <input type="number" inputmode="numeric" class="f-input" id="gaps-ingesta" placeholder="Ingesta" min="0" max="20000">
         <button class="f-btn" onclick="saveGapDay()">Guardar</button>
       </div>
     </div>
@@ -2595,11 +2704,11 @@ input:focus, select:focus, textarea:focus {
    ============================================================ */
 
 // ─── VERSIÓN Y BACKUPS ───────────────────────────────────────────
-const APP_VERSION = 10;
+const APP_VERSION = 11;
 // Fecha/hora de la última actualización visible en Ajustes (sin número de
 // versión) — se actualiza a mano con cada cambio, leyendo la hora real
 // (TZ=Europe/Madrid date "+%d %b %Y %H:%M"), nunca a ojo.
-const APP_UPDATED_AT = "26 nov 2026 22:36";
+const APP_UPDATED_AT = "26 nov 2026 23:09";
 
 const IDB_NAME = "gymtracker_backups_db";
 const IDB_STORE = "snapshots";
@@ -2759,9 +2868,17 @@ const PESO_STEP = {
 const PESO_STEP_DEFAULT = 2.5;
 function getPesoStepOverrides() { try { return JSON.parse(localStorage.getItem("gymtracker_peso_step") || "{}"); } catch { return {}; } }
 function savePesoStepOverrides(o) { localStorage.setItem("gymtracker_peso_step", JSON.stringify(o)); }
+// Capa persistida entre el override (gymtracker_peso_step) y el valor de
+// fábrica (PESO_STEP): la rellena "Empezar de cero" (ver clearAll) al
+// incorporar el override vigente de cada ejercicio como nuevo valor de
+// serie, para que vaciar el override no pierda el ajuste ya hecho a mano.
+function getPesoStepBase() { try { return JSON.parse(localStorage.getItem("gymtracker_peso_step_base") || "{}"); } catch { return {}; } }
+function savePesoStepBase(o) { localStorage.setItem("gymtracker_peso_step_base", JSON.stringify(o)); }
 function getPesoStep(ejercicio) {
   const o = getPesoStepOverrides();
   if (o[ejercicio] != null) return o[ejercicio];
+  const base = getPesoStepBase();
+  if (base[ejercicio] != null) return base[ejercicio];
   return PESO_STEP[ejercicio] || PESO_STEP_DEFAULT;
 }
 function setPesoStep(ejercicio, step) {
@@ -2809,6 +2926,9 @@ function updateTechoRepsInput(ex, val) {
 // porcentaje y se puede forzar a mano desde Ajustes.
 function getTechoOverrides() { try { return JSON.parse(localStorage.getItem("gymtracker_techo_reps") || "{}"); } catch { return {}; } }
 function saveTechoOverrides(o) { localStorage.setItem("gymtracker_techo_reps", JSON.stringify(o)); }
+// Misma capa persistida que getPesoStepBase(), para el techo de reps.
+function getTechoBase() { try { return JSON.parse(localStorage.getItem("gymtracker_techo_base") || "{}"); } catch { return {}; } }
+function saveTechoBase(o) { localStorage.setItem("gymtracker_techo_base", JSON.stringify(o)); }
 // Último peso registrado del ejercicio, de cualquier día — es solo la base
 // para calcular el % que supone el salto, no una referencia de progresión.
 function ultimoPeso(exName) {
@@ -2831,6 +2951,8 @@ function techoRepsAuto(exName) {
 function techoReps(exName) {
   const o = getTechoOverrides();
   if (o[exName] != null) return o[exName];
+  const base = getTechoBase();
+  if (base[exName] != null) return base[exName];
   return techoRepsAuto(exName);
 }
 function setTechoReps(exName, n) {
@@ -2893,8 +3015,8 @@ let currentDay = null, currentDate = todayStr(), sState = {}, sChecks = {}, draf
 // última serie del mismo ejercicio no dispare el aviso dos veces.
 let prCheckedExs = new Set();
 let histFilter = "all", histView = "gym", progChart = null, pesoChart = null, calChart = null, medChart = null;
-let fisicoPeriod = "mes", progPeriod = "mes", metric = "peso";
-let calSign = -1, etapaOpt = null;
+let fisicoPeriod = "mes", progPeriod = "mes", metric = "peso", macrosPeriod = "hoy";
+let etapaOpt = null;
 // ─── CARRUSEL DE EJERCICIOS (C) ──────────────────────────────────
 // Un ejercicio a la vez, deslizando, con la barra de índice como navegación.
 // Editable desde Ajustes (A3) — "false" vuelve a la lista vertical de antes.
@@ -5422,8 +5544,7 @@ function renderDomLastreChart() {
 function initFisico() {
   renderEtapa();
   ["cal-date","peso-date","med-date"].forEach(id => { const el = document.getElementById(id); if (el && !el.value) el.value = todayStr(); });
-  const f = getFisico(); calSign = (f.etapa?.tipo || "deficit") === "deficit" ? -1 : 1; updateSignBtn();
-  renderProfileMeta(); renderPesoSection(); renderMedidasSection(); renderMacros(); renderCalSection();
+  renderProfileMeta(); renderPesoSection(); renderMedidasSection(); renderCalSection();
   renderFisicoCharts(); renderMedidasChart(); renderBodyFat();
   setTimeout(() => { try { renderBfChart(); } catch (e) {} }, 50);
 }
@@ -5491,11 +5612,8 @@ function confirmEtapa() {
   document.getElementById("etapa-selector").classList.remove("open");
   etapaOpt = null;
   ["deficit","mantenimiento","volumen"].forEach(e => document.getElementById("eopt-" + e).classList.remove("sel"));
-  calSign = f.etapa.tipo === "deficit" ? -1 : 1; updateSignBtn();
   renderEtapa(); showToast("Etapa activada", "ok");
 }
-function toggleCalSign() { calSign *= -1; updateSignBtn(); }
-function updateSignBtn() { const b = document.getElementById("cal-sign"); if (calSign < 0) { b.textContent = "−"; b.className = "sign-btn neg"; } else { b.textContent = "+"; b.className = "sign-btn pos"; } }
 function renderProfileMeta() {
   document.getElementById("profile-age").textContent = getAge() + " años";
   const f = getFisico(); const pesos = f.pesos || {}; const lw = Object.keys(pesos).sort().reverse()[0];
@@ -5520,7 +5638,7 @@ function savePeso() {
   if (!v || v < 20 || v > 300) { showToast("Peso inválido"); return; }
   const f = getFisico(); if (!f.pesos) f.pesos = {};
   f.pesos[document.getElementById("peso-date").value || todayStr()] = v;
-  saveFisico(f); renderPesoSection(); renderMacros(); renderFisicoCharts(); renderProfileMeta(); renderBodyFat();
+  saveFisico(f); renderPesoSection(); renderMacrosCard(); renderMacroObjSettings(); renderFisicoCharts(); renderProfileMeta(); renderBodyFat();
   flashSuccess(document.getElementById("peso-btn"));
   showToast("Peso guardado", "ok");
 }
@@ -5575,10 +5693,169 @@ function saveMedidas() {
   flashSuccess(document.querySelector('button[onclick*="saveMedidas"]'));
   showToast("Medidas guardadas", "ok");
 }
-function renderMacros() {
-  const f = getFisico(); const pesos = f.pesos || {}; const lw = Object.keys(pesos).sort().reverse()[0]; const pw = lw ? pesos[lw] : null;
-  animateNumber(document.getElementById("macro-prot"), pw ? Math.round(pw * 1.2) : null, { decimals: 0 });
-  animateNumber(document.getElementById("macro-grasa"), pw ? Math.round(pw * 0.5) : null, { decimals: 0 });
+// ─── MACROS: OBJETIVOS Y TRACKER ─────────────────────────────────
+// f.macroObj = { p: {min,max}, c: {…}, g: {…} } en g/kg — los define el
+// usuario en Ajustes, nunca hay un valor por defecto (ver prompt). Los
+// gramos totales se recalculan siempre contra el peso MÁS RECIENTE
+// (f.pesos), nunca se guardan ya convertidos, para que al registrar un
+// peso nuevo el rango se mueva solo sin tocar nada más.
+function getMacroObj() { const f = getFisico(); return f.macroObj || {}; }
+function pesoMasReciente(f) { const pesos = f.pesos || {}; const lw = Object.keys(pesos).sort().reverse()[0]; return lw ? pesos[lw] : null; }
+function fmtGkg(n) { return String(n).replace(".", ","); }
+// Rango objetivo en gramos para un macro, o null si no hay objetivo definido
+// o no hay peso registrado con el que calcularlo — nunca se inventa un rango.
+function macroRangeGramos(key, obj, pesoActual) {
+  const o = obj[key];
+  if (!o || (o.min == null && o.max == null) || pesoActual == null) return null;
+  return {
+    min: o.min != null ? o.min * pesoActual : null,
+    max: o.max != null ? o.max * pesoActual : null
+  };
+}
+function renderMacroObjSettings() {
+  const obj = getMacroObj();
+  const pesoActual = pesoMasReciente(getFisico());
+  ["p","c","g"].forEach(key => {
+    const o = obj[key] || {};
+    const minEl = document.getElementById(`macroobj-${key}-min`), maxEl = document.getElementById(`macroobj-${key}-max`);
+    if (minEl) minEl.value = o.min != null ? o.min : "";
+    if (maxEl) maxEl.value = o.max != null ? o.max : "";
+    const totalEl = document.getElementById(`macroobj-${key}-total`);
+    if (!totalEl) return;
+    if (o.min == null && o.max == null) { totalEl.textContent = ""; return; }
+    const gkgTxt = o.min != null && o.max != null ? `${fmtGkg(o.min)}–${fmtGkg(o.max)} g/kg`
+                 : o.min != null ? `desde ${fmtGkg(o.min)} g/kg`
+                 : `hasta ${fmtGkg(o.max)} g/kg`;
+    if (pesoActual == null) { totalEl.textContent = `${gkgTxt} · sin peso registrado, sin total en gramos`; return; }
+    const minG = o.min != null ? Math.round(o.min * pesoActual) : null;
+    const maxG = o.max != null ? Math.round(o.max * pesoActual) : null;
+    const gTxt = minG != null && maxG != null ? `${minG}–${maxG} g` : minG != null ? `desde ${minG} g` : `hasta ${maxG} g`;
+    totalEl.textContent = `${gkgTxt} · ${gTxt} a ${fmtWeightKg(pesoActual)}`;
+  });
+}
+function updateMacroObjInput(key, bound, val) {
+  const f = getFisico();
+  if (!f.macroObj) f.macroObj = {};
+  if (!f.macroObj[key]) f.macroObj[key] = {};
+  if (val === "") {
+    delete f.macroObj[key][bound];
+  } else {
+    const n = parseFloat(val);
+    if (!isFinite(n) || n < 0) { showToast("Valor inválido"); renderMacroObjSettings(); return; }
+    f.macroObj[key][bound] = n;
+  }
+  if (f.macroObj[key].min == null && f.macroObj[key].max == null) delete f.macroObj[key];
+  saveFisico(f);
+  renderMacroObjSettings();
+  renderMacrosCard();
+}
+// Rango de fechas (inclusive) para los periodos promediados del tracker,
+// anclado a la fecha seleccionada en la tarjeta de Calorías — igual
+// convención "rolling" que getStartDate() para el resto de Físico.
+function periodDatesFor(periodo, fecha) {
+  if (periodo === "hoy") return [fecha];
+  const end = new Date(fecha + "T12:00:00");
+  const start = new Date(end);
+  if (periodo === "7d") start.setDate(start.getDate() - 6);
+  else start.setMonth(start.getMonth() - 1);
+  const out = [];
+  for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) out.push(d.toISOString().split("T")[0]);
+  return out;
+}
+function computeMacroRowsData(periodo, fecha) {
+  const f = getFisico();
+  const obj = f.macroObj || {};
+  const macros = f.macros || {};
+  const pesoActual = pesoMasReciente(f);
+  return ["p","c","g"].map(key => {
+    const range = macroRangeGramos(key, obj, pesoActual);
+    if (periodo === "hoy") {
+      const m = macros[fecha];
+      const v = m && m[key] != null ? m[key] : null;
+      return { key, range, avg: v, days: v != null ? 1 : 0, isAvg: false };
+    }
+    const dates = periodDatesFor(periodo, fecha);
+    let sum = 0, count = 0;
+    dates.forEach(ds => { const m = macros[ds]; if (m && m[key] != null) { sum += m[key]; count++; } });
+    return { key, range, avg: count ? sum / count : null, days: count, isAvg: true };
+  });
+}
+function macroRangeRowHtml(row, name) {
+  const { range, avg, days, isAvg } = row;
+  const valTxt = avg != null ? Math.round(avg) : "—";
+  if (!range) {
+    return `<div class="macro-range-row"><div class="macro-range-hdr"><span class="macro-range-name">${name}</span><span class="macro-val">${valTxt}<small>g</small></span></div></div>`;
+  }
+  const { min, max } = range;
+  let state = "";
+  if (avg != null) {
+    const inRange = (min == null || avg >= min) && (max == null || avg <= max);
+    state = inRange ? "ok" : "warn";
+  }
+  let scaleMax, zoneMin, zoneMax;
+  if (min != null && max != null) { scaleMax = max * 1.4; zoneMin = min; zoneMax = max; }
+  else if (max != null) { scaleMax = max * 1.4; zoneMin = 0; zoneMax = max; }
+  else { scaleMax = min * 1.6; zoneMin = min; zoneMax = scaleMax; }
+  const zoneLeft = (zoneMin / scaleMax) * 100;
+  const zoneWidth = ((zoneMax - zoneMin) / scaleMax) * 100;
+  const markerLeft = avg != null ? Math.min(100, (avg / scaleMax) * 100) : null;
+  const rangeTxt = min != null && max != null ? `${Math.round(min)}–${Math.round(max)} g`
+                 : min != null ? `desde ${Math.round(min)} g`
+                 : `hasta ${Math.round(max)} g`;
+  const subTxt = isAvg ? (days ? `${rangeTxt} · media de ${days} día${days === 1 ? "" : "s"}` : `${rangeTxt} · sin datos en el periodo`) : rangeTxt;
+  return `<div class="macro-range-row">
+    <div class="macro-range-hdr"><span class="macro-range-name">${name}</span><span class="macro-val ${state}">${valTxt}<small>g</small></span></div>
+    <div class="macro-range-track">
+      <div class="macro-range-zone ${state}" style="left:${zoneLeft}%;width:${zoneWidth}%"></div>
+      ${markerLeft != null ? `<div class="macro-range-marker ${state}" style="left:${markerLeft}%"></div>` : ""}
+    </div>
+    <div class="macro-range-sub">${subTxt}</div>
+  </div>`;
+}
+// "X de Y días con macros" desde el inicio de etapa (o desde el primer
+// registro de macros si no hay etapa) — null si no hay nada que contar,
+// para que la tarjeta no muestre un "0 de 1" sin sentido.
+function macrosStreakText() {
+  const f = getFisico();
+  const macros = f.macros || {};
+  const today = todayStr();
+  let start = f.etapa && f.etapa.fechaInicio ? f.etapa.fechaInicio : null;
+  if (!start) {
+    const keys = Object.keys(macros).sort();
+    if (!keys.length) return null;
+    start = keys[0];
+  }
+  const s = new Date(start + "T12:00:00"), e = new Date(today + "T12:00:00");
+  if (e < s) return null;
+  const totalDays = Math.floor((e - s) / 86400000) + 1;
+  let withMacros = 0;
+  for (let d = new Date(s); d <= e; d.setDate(d.getDate() + 1)) {
+    const ds = d.toISOString().split("T")[0];
+    const m = macros[ds];
+    if (m && (m.p != null || m.c != null || m.g != null)) withMacros++;
+  }
+  return `${withMacros} de ${totalDays} días con macros`;
+}
+function setMacrosPeriod(p, el) {
+  macrosPeriod = p;
+  document.querySelectorAll("#macros-period-row .pill").forEach(b => b.classList.remove("active"));
+  el.classList.add("active");
+  renderMacrosCard();
+}
+function renderMacrosCard() {
+  const bars = document.getElementById("macros-bars");
+  if (!bars) return;
+  const di = document.getElementById("cal-date");
+  const fecha = (di && di.value) || todayStr();
+  const names = { p: "Proteína", c: "Carbohidratos", g: "Grasa" };
+  const rows = computeMacroRowsData(macrosPeriod, fecha);
+  bars.innerHTML = rows.map(row => macroRangeRowHtml(row, names[row.key])).join("");
+  const streakEl = document.getElementById("macros-streak");
+  if (streakEl) {
+    const txt = macrosStreakText();
+    streakEl.textContent = txt || "";
+    streakEl.style.display = txt ? "block" : "none";
+  }
 }
 // El método Navy exige la cintura medida a la altura del OMBLIGO (E2) — la
 // variante "estrecha" daba porcentajes irrealmente bajos. Sin ese dato, no se
@@ -5873,28 +6150,98 @@ function renderBodyFat() {
       '<span style="font-size:11px;color:var(--text-2);font-family:var(--font-mono)">' + a.pct_grasa.toFixed(1) + '% → ' + deltaSign + deltaPct.toFixed(1) + '%</span>' +
     '</div>';
 }
+// f.cal[fecha] = {gasto, ingesta} es la fuente de verdad; f.calorias[fecha]
+// (el desvío con signo, ingesta-gasto) es un derivado automático que sigue
+// alimentando applyDay/computeComposicion/computeWeekly/computeEstimados/
+// renderSemanaRes/el informe de etapa SIN TOCARLOS — su contrato (un número
+// con signo por fecha) no cambia. Un registro antiguo con f.calorias pero
+// sin f.cal (de antes de este cambio) sigue contando como válido en todas
+// partes, simplemente no se puede desglosar en gasto e ingesta.
+function deriveCalorias(f, fecha, calEntry) {
+  if (calEntry.gasto != null && calEntry.ingesta != null) {
+    if (!f.calorias) f.calorias = {};
+    f.calorias[fecha] = Math.round((calEntry.ingesta - calEntry.gasto) * 10) / 10;
+  }
+}
 function renderCalSection() {
-  const f = getFisico(); const cals = f.calorias || {};
+  const f = getFisico();
+  const cal = f.cal || {}, macros = f.macros || {};
   const di = document.getElementById("cal-date"); if (!di.value) di.value = todayStr();
-  const sd = di.value; const inp = document.getElementById("cal-input");
-  if (cals[sd] !== undefined) { const v = cals[sd]; inp.value = Math.abs(v); calSign = v < 0 ? -1 : 1; updateSignBtn(); } else inp.value = "";
+  const sd = di.value;
+  const entry = cal[sd] || {};
+  document.getElementById("cal-gasto").value = entry.gasto != null ? entry.gasto : "";
+  document.getElementById("cal-ingesta").value = entry.ingesta != null ? entry.ingesta : "";
+  const me = macros[sd] || {};
+  document.getElementById("macro-p-input").value = me.p != null ? me.p : "";
+  document.getElementById("macro-c-input").value = me.c != null ? me.c : "";
+  document.getElementById("macro-g-input").value = me.g != null ? me.g : "";
+  updateCalDesvioDisplay();
+  updateMacroKcalCheck();
+  renderMacrosCard();
   renderSemanaRes();
   renderGapsCount();
 }
+function updateCalDesvioDisplay() {
+  const el = document.getElementById("cal-desvio"); if (!el) return;
+  const g = parseFloat(document.getElementById("cal-gasto").value);
+  const i = parseFloat(document.getElementById("cal-ingesta").value);
+  if (isNaN(g) || isNaN(i)) { el.textContent = "—"; el.className = "semana-val"; return; }
+  const d = Math.round((i - g) * 10) / 10;
+  el.textContent = (d > 0 ? "+" : "") + d.toLocaleString("es") + " kcal";
+  el.className = "semana-val " + (d < 0 ? "val-neg" : "val-pos");
+}
+// Chequeo de los macros contra la ingesta (C2) — la ingesta tecleada manda
+// siempre, esto es solo un aviso si la diferencia es demasiado grande para
+// ser redondeo de etiqueta (4/4/9 por gramo es aproximado).
+const MACRO_KCAL_WARN_THRESHOLD = 150;
+function updateMacroKcalCheck() {
+  const box = document.getElementById("macro-check"); if (!box) return;
+  const p = parseFloat(document.getElementById("macro-p-input").value);
+  const c = parseFloat(document.getElementById("macro-c-input").value);
+  const g = parseFloat(document.getElementById("macro-g-input").value);
+  if (isNaN(p) || isNaN(c) || isNaN(g)) { box.style.display = "none"; box.classList.remove("warn"); return; }
+  const kcal = Math.round(p * 4 + c * 4 + g * 9);
+  const ingestaRaw = document.getElementById("cal-ingesta").value;
+  const ingesta = parseFloat(ingestaRaw);
+  const textEl = document.getElementById("macro-check-text");
+  if (isNaN(ingesta)) {
+    textEl.textContent = `Macros: ${kcal.toLocaleString("es")} kcal`;
+    box.classList.remove("warn");
+  } else {
+    const diff = Math.round(kcal - ingesta);
+    textEl.textContent = `Macros: ${kcal.toLocaleString("es")} kcal · ingesta registrada: ${ingesta.toLocaleString("es")} · ${diff > 0 ? "+" : ""}${diff}`;
+    box.classList.toggle("warn", Math.abs(diff) > MACRO_KCAL_WARN_THRESHOLD);
+  }
+  box.dataset.kcal = kcal;
+  box.style.display = "flex";
+}
+// Copia las kcal calculadas desde los macros al campo de ingesta — a
+// petición del usuario, nunca automático (ver C2 del prompt).
+function useMacroKcalAsIngesta() {
+  const box = document.getElementById("macro-check");
+  const kcal = box && box.dataset.kcal;
+  if (!kcal) return;
+  document.getElementById("cal-ingesta").value = kcal;
+  updateCalDesvioDisplay();
+  updateMacroKcalCheck();
+}
 
 // ─── DÍAS SIN REGISTRAR (gaps) ───────────────────────────────
-let gapsSign = -1, gapsSelDate = null;
+let gapsSelDate = null;
 // Returns array of YYYY-MM-DD strings from etapa start (or earliest cal) to
-// yesterday that have NO entry in fisico.calorias. Future days excluded — and
-// today never counts either, esté o no registrado: el día en curso todavía
-// no ha terminado, así que nunca es un "día pendiente".
+// yesterday with gasto e ingesta incompletos. Future days excluded — y hoy
+// nunca cuenta tampoco, esté o no registrado: el día en curso todavía no ha
+// terminado, así que nunca es un "día pendiente". Un día con solo gasto o
+// solo ingesta SÍ cuenta como pendiente (B3); los macros nunca entran aquí
+// (C1: son opcionales e independientes de las calorías).
 function getMissingDays() {
   const f = getFisico();
-  const cals = f.calorias || {};
+  const cal = f.cal || {};
+  const calLegacy = f.calorias || {};
   const today = todayStr();
   let start = f.etapa && f.etapa.fechaInicio ? f.etapa.fechaInicio : null;
   if (!start) {
-    const keys = Object.keys(cals).sort();
+    const keys = [...new Set([...Object.keys(cal), ...Object.keys(calLegacy)])].sort();
     start = keys.length ? keys[0] : today;
   }
   const yesterday = new Date(today + "T12:00:00"); yesterday.setDate(yesterday.getDate() - 1);
@@ -5905,7 +6252,10 @@ function getMissingDays() {
   const e = new Date(hasta + "T12:00:00");
   for (let d = new Date(s); d <= e; d.setDate(d.getDate() + 1)) {
     const ds = d.toISOString().split("T")[0];
-    if (cals[ds] === undefined) out.push(ds);
+    const c = cal[ds];
+    const completo = c && c.gasto != null && c.ingesta != null;
+    const legacyValido = !c && calLegacy[ds] !== undefined;
+    if (!completo && !legacyValido) out.push(ds);
   }
   return out;
 }
@@ -5950,25 +6300,24 @@ function renderGapsList() {
 function selectGapDay(ds) {
   gapsSelDate = ds;
   const f = getFisico();
-  gapsSign = (f.etapa && f.etapa.tipo === "volumen") ? 1 : -1;
-  updateGapsSignBtn();
-  document.getElementById("gaps-input").value = "";
+  const entry = (f.cal && f.cal[ds]) || {};
+  document.getElementById("gaps-gasto").value = entry.gasto != null ? entry.gasto : "";
+  document.getElementById("gaps-ingesta").value = entry.ingesta != null ? entry.ingesta : "";
   document.getElementById("gaps-editor-date").textContent = "Añadir calorías · " + fmtDate(ds);
   document.getElementById("gaps-editor").style.display = "block";
   renderGapsList();
 }
-function toggleGapsSign() { gapsSign *= -1; updateGapsSignBtn(); }
-function updateGapsSignBtn() {
-  const b = document.getElementById("gaps-sign");
-  if (gapsSign < 0) { b.textContent = "−"; b.className = "sign-btn neg"; }
-  else { b.textContent = "+"; b.className = "sign-btn pos"; }
-}
 function saveGapDay() {
   if (!gapsSelDate) { showToast("Selecciona un día"); return; }
-  const raw = parseFloat(document.getElementById("gaps-input").value);
-  if (isNaN(raw) || Math.abs(raw) > 20000) { showToast("Valor inválido"); return; }
-  const f = getFisico(); if (!f.calorias) f.calorias = {};
-  f.calorias[gapsSelDate] = Math.abs(raw) * gapsSign;
+  const gastoRaw = document.getElementById("gaps-gasto").value;
+  const ingestaRaw = document.getElementById("gaps-ingesta").value;
+  if (gastoRaw === "" && ingestaRaw === "") { showToast("Introduce gasto o ingesta"); return; }
+  const f = getFisico(); if (!f.cal) f.cal = {};
+  const entry = { ...(f.cal[gapsSelDate] || {}) };
+  if (gastoRaw !== "") { const v = parseFloat(gastoRaw); if (isNaN(v) || v < 0 || v > 20000) { showToast("Gasto inválido"); return; } entry.gasto = v; }
+  if (ingestaRaw !== "") { const v = parseFloat(ingestaRaw); if (isNaN(v) || v < 0 || v > 20000) { showToast("Ingesta inválida"); return; } entry.ingesta = v; }
+  f.cal[gapsSelDate] = entry;
+  deriveCalorias(f, gapsSelDate, entry);
   saveFisico(f);
   gapsSelDate = null;
   document.getElementById("gaps-editor").style.display = "none";
@@ -5977,14 +6326,35 @@ function saveGapDay() {
   showToast("Calorías guardadas", "ok");
 }
 function saveCal() {
-  const raw = parseFloat(document.getElementById("cal-input").value);
-  if (isNaN(raw) || Math.abs(raw) > 20000) { showToast("Valor inválido"); return; }
   const sd = document.getElementById("cal-date").value || todayStr();
-  const f = getFisico(); if (!f.calorias) f.calorias = {};
-  f.calorias[sd] = Math.abs(raw) * calSign;
-  saveFisico(f); renderCalSection(); renderFisicoCharts(); renderBodyFat(); renderProfileMeta();
+  const gastoRaw = document.getElementById("cal-gasto").value;
+  const ingestaRaw = document.getElementById("cal-ingesta").value;
+  const pRaw = document.getElementById("macro-p-input").value;
+  const cRaw = document.getElementById("macro-c-input").value;
+  const gRaw = document.getElementById("macro-g-input").value;
+  const hasCal = gastoRaw !== "" || ingestaRaw !== "";
+  const hasMacro = pRaw !== "" || cRaw !== "" || gRaw !== "";
+  if (!hasCal && !hasMacro) { showToast("Introduce al menos un dato"); return; }
+
+  const f = getFisico();
+  if (!f.cal) f.cal = {};
+  if (!f.macros) f.macros = {};
+  const calEntry = { ...(f.cal[sd] || {}) };
+  const macroEntry = { ...(f.macros[sd] || {}) };
+
+  if (gastoRaw !== "") { const v = parseFloat(gastoRaw); if (isNaN(v) || v < 0 || v > 20000) { showToast("Gasto inválido"); return; } calEntry.gasto = v; }
+  if (ingestaRaw !== "") { const v = parseFloat(ingestaRaw); if (isNaN(v) || v < 0 || v > 20000) { showToast("Ingesta inválida"); return; } calEntry.ingesta = v; }
+  if (pRaw !== "") { const v = parseFloat(pRaw); if (isNaN(v) || v < 0 || v > 900) { showToast("Proteína inválida"); return; } macroEntry.p = v; }
+  if (cRaw !== "") { const v = parseFloat(cRaw); if (isNaN(v) || v < 0 || v > 900) { showToast("Carbohidratos inválidos"); return; } macroEntry.c = v; }
+  if (gRaw !== "") { const v = parseFloat(gRaw); if (isNaN(v) || v < 0 || v > 900) { showToast("Grasa inválida"); return; } macroEntry.g = v; }
+
+  if (hasCal) { f.cal[sd] = calEntry; deriveCalorias(f, sd, calEntry); }
+  if (hasMacro) f.macros[sd] = macroEntry;
+
+  saveFisico(f);
+  renderCalSection(); renderFisicoCharts(); renderBodyFat(); renderProfileMeta(); renderMacrosCard();
   flashSuccess(document.querySelector('button[onclick*="saveCal"]'));
-  showToast("Calorías guardadas", "ok");
+  showToast("Guardado", "ok");
 }
 function renderSemanaRes() {
   const f = getFisico(); const cals = f.calorias || {};
@@ -6708,20 +7078,29 @@ async function exportInformePDF() {
 }
 
 // ─── EXPORT / IMPORT ───────────────────────────────────────────
-function exportJSON() {
-  // Nombre de archivo fijo a propósito: así el iPhone reemplaza el backup
-  // anterior en vez de acumular un archivo nuevo por cada exportación (la
-  // fecha ya vive dentro del JSON, en exportedAt, que es donde sirve de
-  // algo). El import sigue aceptando archivos antiguos con otro nombre —
-  // lo que vale es el contenido, no cómo se llame.
-  const payload = { app: "gym-tracker", appVersion: APP_VERSION, exportedAt: new Date().toISOString(), data: snapshotAllLocalStorage() };
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "gymtracker.json";
-  a.click();
-  localStorage.setItem("gt_last_export_ts", String(Date.now()));
-  showToast("Backup exportado", "ok");
+// silent=true (usado por clearAll antes de "Empezar de cero") omite el toast
+// propio — el flujo de borrado ya informa con sus propios avisos — y
+// devuelve true/false en vez de asumir que la exportación nunca falla.
+function exportJSON(silent) {
+  try {
+    // Nombre de archivo fijo a propósito: así el iPhone reemplaza el backup
+    // anterior en vez de acumular un archivo nuevo por cada exportación (la
+    // fecha ya vive dentro del JSON, en exportedAt, que es donde sirve de
+    // algo). El import sigue aceptando archivos antiguos con otro nombre —
+    // lo que vale es el contenido, no cómo se llame.
+    const payload = { app: "gym-tracker", appVersion: APP_VERSION, exportedAt: new Date().toISOString(), data: snapshotAllLocalStorage() };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "gymtracker.json";
+    a.click();
+    localStorage.setItem("gt_last_export_ts", String(Date.now()));
+    if (!silent) showToast("Backup exportado", "ok");
+    return true;
+  } catch {
+    if (!silent) showToast("Error al exportar el backup");
+    return false;
+  }
 }
 function handleImport(e) {
   const file = e.target.files[0]; if (!file) return;
@@ -6750,17 +7129,50 @@ function handleImport(e) {
   };
   reader.readAsText(file); e.target.value = "";
 }
+// "Empezar de cero": borra entrenos/físico/dominadas/sustituciones/ajustes
+// técnicos y pliega los overrides vigentes de incremento/techo en la capa
+// _base (ver getPesoStepBase/getTechoBase) para que, aun vaciando el
+// override, cada ejercicio siga pesando/topando igual que justo antes del
+// borrado — la rutina es el punto de partida, no el resultado de un
+// historial de ajustes. Las preferencias (unidad, carrusel, descanso,
+// mostrar última vez) no se tocan. Exporta un backup antes de borrar nada
+// y no borra si la exportación falla.
 function clearAll() {
-  if (!confirm("¿Seguro? Se borrarán TODOS los datos.")) return;
+  if (!confirm("¿Empezar de cero?\n\nSe borrará: entrenos, pesos, medidas, calorías, macros, dominadas, sustituciones y ajustes técnicos.\n\nLa rutina y tus preferencias (unidad, carrusel, descanso) no se tocan.\n\nAntes de borrar se exportará un backup automático.")) return;
+
+  const exported = exportJSON(true);
+  if (!exported) { showToast("No se ha podido exportar el backup — no se ha borrado nada"); return; }
+
+  if (!confirm("Backup exportado y descargado.\n\nPulsa Aceptar para confirmar que lo tienes a salvo y borrar todos los datos ahora.")) {
+    showToast("Borrado cancelado — el backup ya está exportado");
+    return;
+  }
+
+  // Incorpora el override vigente de cada ejercicio como nuevo valor de
+  // serie antes de vaciar el override (ver comentario de getPesoStepBase).
+  const pesoOv = getPesoStepOverrides();
+  const pesoBase = getPesoStepBase();
+  Object.keys(pesoOv).forEach(ex => { pesoBase[ex] = pesoOv[ex]; });
+  savePesoStepBase(pesoBase);
+  localStorage.removeItem("gymtracker_peso_step");
+
+  const techoOv = getTechoOverrides();
+  const techoBase = getTechoBase();
+  Object.keys(techoOv).forEach(ex => { techoBase[ex] = techoOv[ex]; });
+  saveTechoBase(techoBase);
+  localStorage.removeItem("gymtracker_techo_reps");
+
   localStorage.removeItem("gymtracker_v2"); localStorage.removeItem("gymtracker_fisico");
   _dataCache = null; _fisicoCache = null;
   localStorage.removeItem("gymtracker_dominadas_extra");
-  localStorage.removeItem("gt_act_ov"); localStorage.removeItem("gt_rest_dur"); localStorage.removeItem("gt_rest_on");
-  localStorage.removeItem("gymtracker_sustituidos"); clearAllDrafts();
+  localStorage.removeItem("gymtracker_sustituidos");
+  localStorage.removeItem("gymtracker_ajustes_tecnicos");
+  localStorage.removeItem("gt_act_ov");
+  localStorage.removeItem("gt_hist_fix_pending");
+  clearAllDrafts();
   // Marca explícita para no ofrecer restaurar el backup justo después de un borrado intencional.
   localStorage.setItem("gt_cleared_at", String(Date.now()));
-  actOverrides = {}; REST_DUR = 90; REST_ENABLED = true;
-  const rtState = document.getElementById("rest-timer-state"); if (rtState) rtState.textContent = REST_DUR + "s";
+  actOverrides = {};
   sState = {}; sChecks = {}; currentDay = null; exCarouselIndex = 0; openRefPanel = null;
   document.getElementById("ex-list").innerHTML = "";
   document.getElementById("ex-carousel-track").innerHTML = "";
@@ -6770,7 +7182,8 @@ function clearAll() {
   document.getElementById("ex-carousel").style.display = "none";
   checkOrphanDraft();
   updateTodayHero(); renderDomExtraCard();
-  showToast("Datos borrados");
+  renderPesoStepList();
+  showToast("Listo — empezando de cero", "ok");
 }
 function closeModal(id) {
   const m = document.getElementById(id);
@@ -6960,6 +7373,7 @@ if (rtState) rtState.textContent = REST_ENABLED ? REST_DUR + "s" : "OFF";
 refreshCarouselModeSwitch();
 refreshCarouselDepthSwitch();
 refreshShowLastAlwaysSwitch();
+renderMacroObjSettings();
 checkExportReminder();
 
 const luEl = document.getElementById("app-last-updated");
