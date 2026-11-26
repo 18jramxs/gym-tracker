@@ -2595,11 +2595,11 @@ input:focus, select:focus, textarea:focus {
    ============================================================ */
 
 // ─── VERSIÓN Y BACKUPS ───────────────────────────────────────────
-const APP_VERSION = 9;
+const APP_VERSION = 10;
 // Fecha/hora de la última actualización visible en Ajustes (sin número de
 // versión) — se actualiza a mano con cada cambio, leyendo la hora real
 // (TZ=Europe/Madrid date "+%d %b %Y %H:%M"), nunca a ojo.
-const APP_UPDATED_AT = "17 nov 2026 22:26";
+const APP_UPDATED_AT = "26 nov 2026 22:36";
 
 const IDB_NAME = "gymtracker_backups_db";
 const IDB_STORE = "snapshots";
@@ -2978,10 +2978,29 @@ function toggleWeightUnit() {
 }
 
 // ─── STORAGE ────────────────────────────────────────────────────
-function getData() { try { return JSON.parse(localStorage.getItem("gymtracker_v2") || "[]"); } catch { showToast("Datos de entrenos dañados, se reiniciaron"); return []; } }
-function saveData(d) { localStorage.setItem("gymtracker_v2", JSON.stringify(d)); }
-function getFisico() { try { return JSON.parse(localStorage.getItem("gymtracker_fisico") || "{}"); } catch { showToast("Datos físicos dañados, se reiniciaron"); return {}; } }
-function saveFisico(d) { localStorage.setItem("gymtracker_fisico", JSON.stringify(d)); }
+// Caché de un tick: varias lecturas de getData()/getFisico() en la misma
+// pasada de render (p.ej. initFisico, que antes releía y reparseaba ~20
+// veces) reutilizan el mismo parseo. saveData()/saveFisico() invalidan al
+// instante; también se vacía sola al final del turno por si algo escribe
+// la clave de localStorage directamente (import/clearAll) sin pasar por ahí.
+let _dataCache = null, _fisicoCache = null;
+function _scheduleCacheClear() { Promise.resolve().then(() => { _dataCache = null; _fisicoCache = null; }); }
+function getData() {
+  if (_dataCache) return _dataCache;
+  try { _dataCache = JSON.parse(localStorage.getItem("gymtracker_v2") || "[]"); }
+  catch { showToast("Datos de entrenos dañados, se reiniciaron"); _dataCache = []; }
+  _scheduleCacheClear();
+  return _dataCache;
+}
+function saveData(d) { localStorage.setItem("gymtracker_v2", JSON.stringify(d)); _dataCache = null; }
+function getFisico() {
+  if (_fisicoCache) return _fisicoCache;
+  try { _fisicoCache = JSON.parse(localStorage.getItem("gymtracker_fisico") || "{}"); }
+  catch { showToast("Datos físicos dañados, se reiniciaron"); _fisicoCache = {}; }
+  _scheduleCacheClear();
+  return _fisicoCache;
+}
+function saveFisico(d) { localStorage.setItem("gymtracker_fisico", JSON.stringify(d)); _fisicoCache = null; }
 // Dominadas "sueltas" (cuadro nuevo, punto 2): { "YYYY-MM-DD": [{reps, pesoCorporal, lastre:0, ts}] }
 // Independientes del entreno de gym — no entran en su tonelaje ni en su volumen.
 function getDomExtra() { try { return JSON.parse(localStorage.getItem("gymtracker_dominadas_extra") || "{}"); } catch { return {}; } }
@@ -3515,10 +3534,11 @@ function pruneOldDrafts() {
 let orphanDraftDate = null;
 function findOrphanDraft() {
   const dates = allDraftDates().filter(d => d !== currentDate).sort().reverse();
+  const history = getData();
   for (const date of dates) {
     const d = loadDraftFor(date);
     if (!d || !d.day) continue;
-    const inHistory = getData().some(s => s.date === date && s.day === d.day);
+    const inHistory = history.some(s => s.date === date && s.day === d.day);
     if (!inHistory) return { date, draft: d };
   }
   return null;
@@ -3758,7 +3778,7 @@ function renderFixedWeekly(el) {
 // Último EMOM de dominadas registrado (cualquier día, el más reciente —
 // incluye los antiguos registrados en lunes antes del cambio a miércoles).
 function getLastEmom() {
-  const sessions = getData().sort((a, b) => b.date.localeCompare(a.date));
+  const sessions = getData().slice().sort((a, b) => b.date.localeCompare(a.date));
   for (const s of sessions) {
     const e = s.exercises.find(x => x.name === "DOMINADAS" && (x.emomReps || x.emomMins));
     if (e) return e;
@@ -4912,7 +4932,8 @@ function renderHist() {
   if (histView === "dominadas") { renderHistDominadas(); return; }
   if (histView === "dominadas_total") { renderHistDominadasTotal(); return; }
   const list = document.getElementById("hist-list");
-  let data = getData().sort((a, b) => b.date.localeCompare(a.date));
+  const allData = getData();
+  let data = allData.slice().sort((a, b) => b.date.localeCompare(a.date));
   if (histFilter !== "all") data = data.filter(s => s.day === histFilter);
   if (!data.length) { list.innerHTML = `<div class="empty-state">${emptyStateHTML("Sin sesiones registradas")}</div>`; return; }
   list.innerHTML = data.map((s, i) => {
@@ -4922,7 +4943,7 @@ function renderHist() {
       if (!e.peso) return false;
       const nW = parseFloat(e.peso);
       const ajuste = getAjusteTecnicoVigente(e.name, s.date);
-      const prev = getData().filter(x => x.date < s.date && (!ajuste || x.date >= ajuste.fecha)).flatMap(x => x.exercises).filter(x => x.name === e.name && x.peso).map(x => parseFloat(x.peso));
+      const prev = allData.filter(x => x.date < s.date && (!ajuste || x.date >= ajuste.fecha)).flatMap(x => x.exercises).filter(x => x.name === e.name && x.peso).map(x => parseFloat(x.peso));
       return prev.length && nW - Math.max(...prev) > PR_TOLERANCE_KG;
     });
     const exRows = s.exercises.map(e => {
@@ -4951,7 +4972,7 @@ function renderHist() {
       return `<div class="hist-ex-row"><span class="hist-ex-name">${e.name}</span><span class="hist-ex-data">${dataStr}</span></div>`;
     }).filter(Boolean).join("");
     const dayName = s.day.charAt(0).toUpperCase() + s.day.slice(1);
-    return `<div class="hist-session" style="animation:fadeUp 0.32s cubic-bezier(0.22,1,0.36,1) ${i*0.04}s both"><div class="hist-hdr" onclick="toggleHist(${i})"><div><div class="hist-date">${fmtDate(s.date)} · ${dayName}</div><div class="hist-meta"><span class="hist-chip">${done}/${s.exercises.length}</span>${vol>0?`<span class="hist-chip blue">${vol.toLocaleString()} kg</span>`:""}${hasPR?'<span class="hist-chip green">PR</span>':''}</div></div><div class="hist-controls"><button class="edit-date-btn" onclick="toggleDateEdit(event,${i})" aria-label="Editar fecha">✎</button><button class="del-btn" onclick="delSession(event,'${s.date}','${s.day}')">✕</button><button class="toggle-btn" id="arr-${i}">›</button></div></div><div class="hist-date-edit-row" id="de-${i}"><input type="date" id="dei-${i}" value="${s.date}" onclick="event.stopPropagation()" onchange="changeSessionDate(this,'${s.date}','${s.day}')"></div><div class="hist-body" id="hb-${i}">${exRows||'<div style="color:var(--text-3);font-size:13px;padding:6px 0">Sin datos registrados</div>'}</div></div>`;
+    return `<div class="hist-session" style="animation:fadeUp 0.32s cubic-bezier(0.22,1,0.36,1) ${Math.min(i,12)*0.04}s both"><div class="hist-hdr" onclick="toggleHist(${i})"><div><div class="hist-date">${fmtDate(s.date)} · ${dayName}</div><div class="hist-meta"><span class="hist-chip">${done}/${s.exercises.length}</span>${vol>0?`<span class="hist-chip blue">${vol.toLocaleString()} kg</span>`:""}${hasPR?'<span class="hist-chip green">PR</span>':''}</div></div><div class="hist-controls"><button class="edit-date-btn" onclick="toggleDateEdit(event,${i})" aria-label="Editar fecha">✎</button><button class="del-btn" onclick="delSession(event,'${s.date}','${s.day}')">✕</button><button class="toggle-btn" id="arr-${i}">›</button></div></div><div class="hist-date-edit-row" id="de-${i}"><input type="date" id="dei-${i}" value="${s.date}" onclick="event.stopPropagation()" onchange="changeSessionDate(this,'${s.date}','${s.day}')"></div><div class="hist-body" id="hb-${i}">${exRows||'<div style="color:var(--text-3);font-size:13px;padding:6px 0">Sin datos registrados</div>'}</div></div>`;
   }).join("");
 }
 // Vista DOMINADAS del historial: solo el cuadro nuevo (punto 2), agrupado por
@@ -4978,7 +4999,7 @@ function renderHistDominadas() {
     }).join("");
     const wkEnd = new Date(wk + "T12:00:00"); wkEnd.setDate(wkEnd.getDate() + 6);
     const wkEndS = wkEnd.toISOString().split("T")[0];
-    return `<div class="hist-session" style="animation:fadeUp 0.32s cubic-bezier(0.22,1,0.36,1) ${wi*0.04}s both"><div class="hist-hdr" onclick="toggleHist('dom${wi}')"><div><div class="hist-date">Semana ${fmtDate(wk)} – ${fmtDate(wkEndS)}</div><div class="hist-meta"><span class="hist-chip">${weekReps} reps</span>${weekTon>0?`<span class="hist-chip blue">${(weekTon/1000).toFixed(2)} t</span>`:""}</div></div><div class="hist-controls"><button class="toggle-btn" id="arr-dom${wi}">›</button></div></div><div class="hist-body" id="hb-dom${wi}">${dayRows}</div></div>`;
+    return `<div class="hist-session" style="animation:fadeUp 0.32s cubic-bezier(0.22,1,0.36,1) ${Math.min(wi,12)*0.04}s both"><div class="hist-hdr" onclick="toggleHist('dom${wi}')"><div><div class="hist-date">Semana ${fmtDate(wk)} – ${fmtDate(wkEndS)}</div><div class="hist-meta"><span class="hist-chip">${weekReps} reps</span>${weekTon>0?`<span class="hist-chip blue">${(weekTon/1000).toFixed(2)} t</span>`:""}</div></div><div class="hist-controls"><button class="toggle-btn" id="arr-dom${wi}">›</button></div></div><div class="hist-body" id="hb-dom${wi}">${dayRows}</div></div>`;
   }).join("");
 }
 // Desglose de un día para la vista DOMINADAS TOTAL: hasta 3 fuentes posibles
@@ -5040,7 +5061,7 @@ function renderHistDominadasTotal() {
     }).join("");
     const wkEnd = new Date(wk + "T12:00:00"); wkEnd.setDate(wkEnd.getDate() + 6);
     const wkEndS = wkEnd.toISOString().split("T")[0];
-    return `<div class="hist-session" style="animation:fadeUp 0.32s cubic-bezier(0.22,1,0.36,1) ${wi*0.04}s both"><div class="hist-hdr" onclick="toggleHist('domt${wi}')"><div><div class="hist-date">Semana ${fmtDate(wk)} – ${fmtDate(wkEndS)}</div><div class="hist-meta"><span class="hist-chip">${weekReps} reps</span>${weekTon>0?`<span class="hist-chip blue">${(weekTon/1000).toFixed(2)} t</span>`:""}</div></div><div class="hist-controls"><button class="toggle-btn" id="arr-domt${wi}">›</button></div></div><div class="hist-body" id="hb-domt${wi}">${dayRows}</div></div>`;
+    return `<div class="hist-session" style="animation:fadeUp 0.32s cubic-bezier(0.22,1,0.36,1) ${Math.min(wi,12)*0.04}s both"><div class="hist-hdr" onclick="toggleHist('domt${wi}')"><div><div class="hist-date">Semana ${fmtDate(wk)} – ${fmtDate(wkEndS)}</div><div class="hist-meta"><span class="hist-chip">${weekReps} reps</span>${weekTon>0?`<span class="hist-chip blue">${(weekTon/1000).toFixed(2)} t</span>`:""}</div></div><div class="hist-controls"><button class="toggle-btn" id="arr-domt${wi}">›</button></div></div><div class="hist-body" id="hb-domt${wi}">${dayRows}</div></div>`;
   }).join("");
 }
 function toggleDateEdit(e, i) {
@@ -5154,7 +5175,7 @@ function renderSustituidos() {
       ? hist.map(r => `<div class="hist-ex-row"><span class="hist-ex-name">${fmtDate(r.date)}</span><span class="hist-ex-data">${refRow(r).val}</span></div>`).join("") +
         (maxW > 0 ? `<div class="hist-ex-row"><span class="hist-ex-name">Peso máximo</span><span class="hist-ex-data">${fmtWeightKg(maxW)}</span></div>` : "")
       : `<div style="color:var(--text-3);font-size:13px;padding:6px 0">Sin registros</div>`;
-    return `<div class="hist-session" style="animation:fadeUp 0.32s cubic-bezier(0.22,1,0.36,1) ${i*0.04}s both"><div class="hist-hdr" onclick="toggleHist('sust${i}')"><div><div class="hist-date">${s.nombreAntiguo} <span style="color:var(--text-3)">→</span> ${s.nombreNuevo}</div><div class="hist-meta"><span class="hist-chip">Sustituido el ${fmtDate(s.fecha)}</span></div><div class="ex-ref" style="margin-top:8px">${refHtml}</div></div><div class="hist-controls"><button class="toggle-btn" id="arr-sust${i}">›</button></div></div><div class="hist-body" id="hb-sust${i}">${fullHtml}</div></div>`;
+    return `<div class="hist-session" style="animation:fadeUp 0.32s cubic-bezier(0.22,1,0.36,1) ${Math.min(i,12)*0.04}s both"><div class="hist-hdr" onclick="toggleHist('sust${i}')"><div><div class="hist-date">${s.nombreAntiguo} <span style="color:var(--text-3)">→</span> ${s.nombreNuevo}</div><div class="hist-meta"><span class="hist-chip">Sustituido el ${fmtDate(s.fecha)}</span></div><div class="ex-ref" style="margin-top:8px">${refHtml}</div></div><div class="hist-controls"><button class="toggle-btn" id="arr-sust${i}">›</button></div></div><div class="hist-body" id="hb-sust${i}">${fullHtml}</div></div>`;
   }).join("");
 }
 
@@ -5988,6 +6009,7 @@ function renderSemanaRes() {
 function chartBase(granularity = "day") {
   return {
     responsive: true,
+    animation: { duration: REDUCE_MOTION ? 0 : 200 },
     plugins: { legend: { display: false } },
     interaction: { mode: "nearest", intersect: false, axis: "x" },
     scales: {
@@ -6226,6 +6248,12 @@ window.addEventListener("resize", () => {
   const active = document.querySelector(".nav-btn.active");
   if (active) updateNavIndicator(active);
 });
+function renderScreen(name) {
+  if (name === "historial") renderHist();
+  if (name === "progreso") { populateProgSel(); renderProgress(); renderActivityMap(); renderSustituidos(); renderAjustesTecnicos(); }
+  if (name === "fisico") initFisico();
+  if (name === "informe") renderInforme();
+}
 function showScreen(name, btn) {
   const cur = document.querySelector(".screen.active");
   const next = document.getElementById("screen-" + name);
@@ -6234,21 +6262,15 @@ function showScreen(name, btn) {
   document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
   if (btn) { btn.classList.add("active"); updateNavIndicator(btn); }
   if (cur) {
-    cur.style.animation = "pageOut 0.18s ease forwards";
+    cur.style.animation = "pageOut 0.12s ease forwards";
     setTimeout(() => {
       cur.classList.remove("active"); cur.style.animation = "";
       next.classList.add("active");
-      if (name === "historial") renderHist();
-      if (name === "progreso") { populateProgSel(); renderProgress(); renderActivityMap(); renderSustituidos(); renderAjustesTecnicos(); }
-      if (name === "fisico") initFisico();
-      if (name === "informe") renderInforme();
-    }, 160);
+      requestAnimationFrame(() => requestAnimationFrame(() => renderScreen(name)));
+    }, 100);
   } else {
     next.classList.add("active");
-    if (name === "historial") renderHist();
-    if (name === "progreso") { populateProgSel(); renderProgress(); renderActivityMap(); renderSustituidos(); renderAjustesTecnicos(); }
-    if (name === "fisico") initFisico();
-    if (name === "informe") renderInforme();
+    requestAnimationFrame(() => requestAnimationFrame(() => renderScreen(name)));
   }
 }
 function openInforme() { showScreen("informe"); }
@@ -6721,6 +6743,7 @@ function handleImport(e) {
       if (!data) throw new Error("formato inválido");
       if (!confirm("Esto sobrescribirá todos los datos actuales con los del archivo importado. ¿Continuar?")) { e.target.value = ""; return; }
       Object.keys(data).forEach(k => localStorage.setItem(k, data[k]));
+      _dataCache = null; _fisicoCache = null;
       showToast("Backup importado", "ok");
       setTimeout(() => location.reload(), 500);
     } catch { showToast("Error al importar: archivo inválido"); }
@@ -6730,6 +6753,7 @@ function handleImport(e) {
 function clearAll() {
   if (!confirm("¿Seguro? Se borrarán TODOS los datos.")) return;
   localStorage.removeItem("gymtracker_v2"); localStorage.removeItem("gymtracker_fisico");
+  _dataCache = null; _fisicoCache = null;
   localStorage.removeItem("gymtracker_dominadas_extra");
   localStorage.removeItem("gt_act_ov"); localStorage.removeItem("gt_rest_dur"); localStorage.removeItem("gt_rest_on");
   localStorage.removeItem("gymtracker_sustituidos"); clearAllDrafts();
