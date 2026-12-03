@@ -2704,11 +2704,11 @@ input:focus, select:focus, textarea:focus {
    ============================================================ */
 
 // ─── VERSIÓN Y BACKUPS ───────────────────────────────────────────
-const APP_VERSION = 11;
+const APP_VERSION = 12;
 // Fecha/hora de la última actualización visible en Ajustes (sin número de
 // versión) — se actualiza a mano con cada cambio, leyendo la hora real
 // (TZ=Europe/Madrid date "+%d %b %Y %H:%M"), nunca a ojo.
-const APP_UPDATED_AT = "26 nov 2026 23:09";
+const APP_UPDATED_AT = "03 dic 2026 16:00";
 
 const IDB_NAME = "gymtracker_backups_db";
 const IDB_STORE = "snapshots";
@@ -2838,7 +2838,7 @@ const ROUTINE = {
   lunes:["REMO HAMMER UNILATERAL","JALÓN AL PECHO","PRESS MILITAR","PRESS INCLINADO","ELEVACIONES LATERALES","APERTURAS PAD","EXTENSIÓN POSTERIOR","JM PRESS","EXTENSIÓN TRÍCEPS UNILATERAL","CURL PREDICADOR","CURL INCLINADO","CURL INVERTIDO"],
   martes:["PRENSA HORIZONTAL","SLDL","EXTENSIÓN CUÁDRICEPS","HIP THRUST","EXTENSIÓN FEMORAL","GEMELO","SÓLEO","ABDUCTORES","ADUCTORES","ABS"],
   miercoles:["DOMINADAS"],
-  jueves:["PRESS MILITAR","PRESS INCLINADO","ELEVACIONES LATERALES","APERTURAS PAD","EXTENSIÓN POSTERIOR","CURL PREDICADOR","CURL INCLINADO"],
+  jueves:["PRESS MILITAR","PRESS INCLINADO","ELEVACIONES LATERALES","APERTURAS PAD","EXTENSIÓN POSTERIOR","CURL PREDICADOR","CURL INCLINADO","ELEVACIÓN PIERNAS COLGADO"],
   viernes:["DOMINADAS","REMO HAMMER UNILATERAL","JALÓN AL PECHO","JM PRESS","EXTENSIÓN TRÍCEPS UNILATERAL","CURL INVERTIDO"],
   sabado:["PRENSA HORIZONTAL","SLDL","EXTENSIÓN CUÁDRICEPS","HIP THRUST","EXTENSIÓN FEMORAL","GEMELO","SÓLEO","ABDUCTORES","ADUCTORES","ABS"]
 };
@@ -2848,7 +2848,7 @@ const SERIES = {
   // El EMOM no va por series — 1 es solo el valor que hace que la tarjeta y el
   // resumen de "entreno completo" tengan un número coherente (ver exSets).
   miercoles:{DOMINADAS:1},
-  jueves:{"PRESS MILITAR":2,"PRESS INCLINADO":3,"ELEVACIONES LATERALES":2,"APERTURAS PAD":3,"EXTENSIÓN POSTERIOR":2,"CURL PREDICADOR":3,"CURL INCLINADO":3},
+  jueves:{"PRESS MILITAR":2,"PRESS INCLINADO":3,"ELEVACIONES LATERALES":2,"APERTURAS PAD":3,"EXTENSIÓN POSTERIOR":2,"CURL PREDICADOR":3,"CURL INCLINADO":3,"ELEVACIÓN PIERNAS COLGADO":3},
   viernes:{DOMINADAS:4,"REMO HAMMER UNILATERAL":4,"JALÓN AL PECHO":2,"JM PRESS":3,"EXTENSIÓN TRÍCEPS UNILATERAL":3,"CURL INVERTIDO":3},
   sabado:{default:2,"HIP THRUST":4,ABS:3}
 };
@@ -2863,7 +2863,7 @@ const PESO_STEP = {
   "JALÓN AL PECHO": 5, "APERTURAS PAD": 5, "APERTURAS": 5, "EXTENSIÓN POSTERIOR": 5,
   "EXTENSIÓN TRÍCEPS UNILATERAL": 5, "EXTENSIÓN TRÍCEPS": 5, "EXTENSIÓN CUÁDRICEPS": 5,
   "EXTENSIÓN FEMORAL": 5, "ELEVACIONES LATERALES": 5, "GEMELO": 5, "ADUCTORES": 5, "ABS": 5,
-  "PRENSA HORIZONTAL": 5, "ABDUCTORES": 5
+  "PRENSA HORIZONTAL": 5, "ABDUCTORES": 5, "ELEVACIÓN PIERNAS COLGADO": 2.5
 };
 const PESO_STEP_DEFAULT = 2.5;
 function getPesoStepOverrides() { try { return JSON.parse(localStorage.getItem("gymtracker_peso_step") || "{}"); } catch { return {}; } }
@@ -3276,6 +3276,7 @@ function migrateExerciseData() {
   migratePrensaInclinada1411Revert();
   migrateRegistrosDiaPierna1711();
   migrateTechoAbductores();
+  migrateTechoElevacionPiernas();
 }
 // Backup de seguridad previo a deshacer la prensa inclinada y a los cambios
 // de reparto de gemelo/sóleo/abductores (17/11/2026) — antes de que
@@ -3568,6 +3569,14 @@ function migrateTechoAbductores() {
   setTechoReps("ABDUCTORES", 15);
   localStorage.setItem("gt_migration_techo_abductores", "1");
 }
+// ELEVACIÓN PIERNAS COLGADO empieza a peso corporal (0 kg): techoRepsAuto no
+// tiene con qué calcular el % del salto de lastre y cae a 10 por defecto —
+// se fuerza a 15 una vez, igual que ABDUCTORES arriba.
+function migrateTechoElevacionPiernas() {
+  if (localStorage.getItem("gt_migration_techo_elevacion_piernas")) return;
+  setTechoReps("ELEVACIÓN PIERNAS COLGADO", 15);
+  localStorage.setItem("gt_migration_techo_elevacion_piernas", "1");
+}
 // Aviso de histórico corregido (CURL INVERTIDO) — se enseña una sola vez;
 // la guarda de migrateCurlInvertido20kg() ya impide que se recalculen
 // correcciones en una segunda pasada, y aquí se borra el pendiente al
@@ -3789,7 +3798,7 @@ const MUSCLE = {
   "HIP THRUST":"Glúteo", "ABDUCTORES":"Glúteo",
   "GEMELO":"Gemelo", "SÓLEO":"Gemelo",
   "ADUCTORES":"Aductor",
-  "ABS":"Abdomen"
+  "ABS":"Abdomen", "ELEVACIÓN PIERNAS COLGADO":"Abdomen"
 };
 const MUSCLE_COLOR = {
   "Espalda":"#2979ff", "Pecho":"#ef4444", "Hombro":"#ffd60a",
@@ -4296,12 +4305,13 @@ function buildNormalExerciseCard(ex) {
   const lastPesoKg = cmpRef && cmpRef.peso ? parseFloat(cmpRef.peso) : null;
   const pesoProg = progInputAttrs(sState[ex].peso, lastPesoKg);
   const techoHtml = canProg ? `<div class="techo-aviso" id="techo-${id}">${techoAvisoHtml(ex)}</div>` : "";
+  const homeNoteHtml = ex === "ELEVACIÓN PIERNAS COLGADO" ? `<div class="emom-note">en casa</div>` : "";
   const card = document.createElement("div");
   card.className = "ex-card" + (done ? " done" : "");
   card.id = id;
   card.dataset.ex = ex; card.dataset.kind = "normal";
   observeReveal(card);
-  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}${nameBadge}</span><div class="dots-row"><span class="dot-count tnum" id="dc-${id}">${checked}/${total}</span>${dots}</div></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span><button type="button" class="unit-toggle" onclick="toggleWeightUnit()">${weightUnit}</button></div><input class="ex-input${pesoProg.cls}"${pesoProg.style} placeholder="Peso (${weightUnit})" type="number" inputmode="decimal" value="${pesoDisplayValue(ex)}" data-rendered="${pesoDisplayValue(ex)}" data-last-val="${lastPesoKg != null ? lastPesoKg : ""}" ${done?"disabled":""} data-ex="${ex}" data-field="peso" oninput="updateSt(this)"><span class="peso-equiv tnum" id="pe-${id}">${equivTxt}</span><input class="ex-input" placeholder="Series" value="${sState[ex].series}" ${done?"disabled":""} data-ex="${ex}" data-field="series" oninput="updateSt(this)">${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left">${progLeft}</div>${refToggleHtml}</div>${techoHtml}</div>`;
+  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}${nameBadge}</span><div class="dots-row"><span class="dot-count tnum" id="dc-${id}">${checked}/${total}</span>${dots}</div></div>${homeNoteHtml}<div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span><button type="button" class="unit-toggle" onclick="toggleWeightUnit()">${weightUnit}</button></div><input class="ex-input${pesoProg.cls}"${pesoProg.style} placeholder="Peso (${weightUnit})" type="number" inputmode="decimal" value="${pesoDisplayValue(ex)}" data-rendered="${pesoDisplayValue(ex)}" data-last-val="${lastPesoKg != null ? lastPesoKg : ""}" ${done?"disabled":""} data-ex="${ex}" data-field="peso" oninput="updateSt(this)"><span class="peso-equiv tnum" id="pe-${id}">${equivTxt}</span><input class="ex-input" placeholder="Series" value="${sState[ex].series}" ${done?"disabled":""} data-ex="${ex}" data-field="series" oninput="updateSt(this)">${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left">${progLeft}</div>${refToggleHtml}</div>${techoHtml}</div>`;
   return card;
 }
 function renderExercises() {
