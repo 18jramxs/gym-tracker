@@ -585,8 +585,6 @@ body::after {
 .ref-otro-dia-hdr { color: var(--amber); }
 /* Aviso de techo de repeticiones (sección 2.2): una sola línea en ámbar,
    sin icono de alerta ni vibración — solo informa, no cambia nada. */
-.techo-aviso { font-size: 12px; color: var(--amber); line-height: 1.3; }
-.techo-aviso:empty { display: none; }
 .prog-ref-badge {
   display: inline-flex; align-items: center; justify-content: center;
   width: 16px; height: 16px; border-radius: 50%;
@@ -1144,13 +1142,6 @@ body::after {
   border: 1px solid var(--border);
 }
 .sett-row span { font-size: 14px; font-weight: 600; }
-.paso-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); }
-.paso-row:first-child { border-top: none; }
-.paso-row .paso-name { font-size: 13px; font-weight: 600; color: var(--text); }
-.paso-inputs { display: flex; gap: 8px; flex-shrink: 0; }
-.paso-row .paso-input { width: 60px; text-align: center; }
-.paso-cols-lbl { display: flex; justify-content: flex-end; gap: 8px; padding: 0 0 6px; }
-.paso-cols-lbl span { width: 60px; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text-3); text-align: center; }
 .sett-row.danger span { color: var(--red); }
 
 /* —— AVISOS DE SISTEMA (actualización, recordatorio de backup) ———— */
@@ -2439,14 +2430,6 @@ input:focus, select:focus, textarea:focus {
     </div>
   </div>
 
-  <div class="sett-group">
-    <div class="sett-group-title">Ejercicios</div>
-    <div class="sett-note">De cuánto en cuánto sube el peso en cada ejercicio (disco, mancuerna, polea…). Si cambias de gimnasio o de discos, ajústalo aquí.</div>
-    <div class="sett-row" onclick="openPesoStepModal()">
-      <div class="sett-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></div>
-      <span>Incremento por ejercicio</span>
-    </div>
-  </div>
 
   <div class="sett-group">
     <div class="sett-group-title">Objetivos de macros</div>
@@ -2489,14 +2472,6 @@ input:focus, select:focus, textarea:focus {
     </div>
   </div>
 
-  <div class="sett-group">
-    <div class="sett-group-title">Peligro</div>
-    <div class="sett-note">"Empezar de cero" exporta un backup automático antes de borrar nada.</div>
-    <div class="sett-row danger" onclick="clearAll()">
-      <div class="sett-icon" style="background:rgba(255,69,58,0.08);border-color:rgba(255,69,58,0.22)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--red)" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg></div>
-      <span>Empezar de cero</span>
-    </div>
-  </div>
   <input type="file" id="import-file" accept=".json" style="display:none" onchange="handleImport(event)">
 
   <div style="text-align:center;padding:24px 0 16px;font-size:11px;color:var(--text-4);font-family:var(--font-mono);letter-spacing:0.4px;">
@@ -2557,16 +2532,6 @@ input:focus, select:focus, textarea:focus {
   </div>
 </div>
 
-<!-- ───── INCREMENTO POR EJERCICIO ───── -->
-<div id="peso-step-modal" class="modal-shroud" onclick="closePesoStepModal()">
-  <div class="modal-sheet" onclick="event.stopPropagation()">
-    <div class="modal-grab"></div>
-    <div style="font-family:var(--font-disp);font-size:24px;letter-spacing:0.5px;margin-bottom:14px;text-transform:uppercase;">Incremento por ejercicio</div>
-    <div class="paso-cols-lbl"><span>Kg</span><span>Techo</span></div>
-    <div id="peso-step-list" style="max-height:60vh;overflow-y:auto;margin-bottom:18px;"></div>
-    <button class="cta-save" onclick="closePesoStepModal()" style="width:100%;border:none;border-radius:14px;padding:14px;font-family:var(--font-disp);font-size:17px;letter-spacing:0.8px;cursor:pointer;text-transform:uppercase;">Listo</button>
-  </div>
-</div>
 
 <!-- ───── AJUSTE TÉCNICO ───── -->
 <div id="ajuste-tecnico-modal" class="modal-shroud" onclick="closeAjusteTecnicoModal()">
@@ -2704,11 +2669,11 @@ input:focus, select:focus, textarea:focus {
    ============================================================ */
 
 // ─── VERSIÓN Y BACKUPS ───────────────────────────────────────────
-const APP_VERSION = 12;
+const APP_VERSION = 15;
 // Fecha/hora de la última actualización visible en Ajustes (sin número de
 // versión) — se actualiza a mano con cada cambio, leyendo la hora real
 // (TZ=Europe/Madrid date "+%d %b %Y %H:%M"), nunca a ojo.
-const APP_UPDATED_AT = "03 dic 2026 16:00";
+const APP_UPDATED_AT = "13 dic 2026 23:30";
 
 const IDB_NAME = "gymtracker_backups_db";
 const IDB_STORE = "snapshots";
@@ -2835,165 +2800,26 @@ function reloadForUpdate() { location.reload(); }
 
 // ─── ROUTINE / SERIES / DOM CONSTS ──────────────────────────────
 const ROUTINE = {
-  lunes:["REMO HAMMER UNILATERAL","JALÓN AL PECHO","PRESS MILITAR","PRESS INCLINADO","ELEVACIONES LATERALES","APERTURAS PAD","EXTENSIÓN POSTERIOR","JM PRESS","EXTENSIÓN TRÍCEPS UNILATERAL","CURL PREDICADOR","CURL INCLINADO","CURL INVERTIDO"],
-  martes:["PRENSA HORIZONTAL","SLDL","EXTENSIÓN CUÁDRICEPS","HIP THRUST","EXTENSIÓN FEMORAL","GEMELO","SÓLEO","ABDUCTORES","ADUCTORES","ABS"],
-  miercoles:["DOMINADAS"],
-  jueves:["PRESS MILITAR","PRESS INCLINADO","ELEVACIONES LATERALES","APERTURAS PAD","EXTENSIÓN POSTERIOR","CURL PREDICADOR","CURL INCLINADO","ELEVACIÓN PIERNAS COLGADO"],
-  viernes:["DOMINADAS","REMO HAMMER UNILATERAL","JALÓN AL PECHO","JM PRESS","EXTENSIÓN TRÍCEPS UNILATERAL","CURL INVERTIDO"],
-  sabado:["PRENSA HORIZONTAL","SLDL","EXTENSIÓN CUÁDRICEPS","HIP THRUST","EXTENSIÓN FEMORAL","GEMELO","SÓLEO","ABDUCTORES","ADUCTORES","ABS"]
+  lunes:["REMO HAMMER","PRESS INCLINADO","PULLOVER","EXTENSIÓN POSTERIOR","PEC DECK","CURL PREDICADOR","ABS","ELEVACIONES LATERALES","CURL INCLINADO"],
+  martes:["PRENSA HORIZONTAL","SLDL","EXTENSIÓN CUÁDRICEPS","CURL FEMORAL","SÓLEO","HIP THRUST","GEMELO"],
+  miercoles:["DOMINADAS","EXTENSIÓN OVERHEAD","ABS","PRESS FRANCÉS","CURL INVERTIDO","CURL MUÑECA"],
+  jueves:["PRESS INCLINADO","CURL PREDICADOR","EXTENSIÓN POSTERIOR","PEC DECK","ELEVACIONES LATERALES","PRESS MILITAR","CURL INCLINADO"],
+  viernes:["DOMINADAS","REMO HAMMER","PULLOVER","EXTENSIÓN OVERHEAD","ABS","PRESS FRANCÉS","CURL INVERTIDO","CURL MUÑECA"],
+  sabado:["PRENSA HORIZONTAL","SLDL","EXTENSIÓN CUÁDRICEPS","CURL FEMORAL","SÓLEO","HIP THRUST","GEMELO"]
 };
 const SERIES = {
-  lunes:{default:2,"CURL INVERTIDO":3,"JALÓN AL PECHO":2,"REMO HAMMER UNILATERAL":3},
-  martes:{default:2,"HIP THRUST":4,ABS:3},
+  lunes:{"REMO HAMMER":4,"PRESS INCLINADO":4,"PULLOVER":4,"EXTENSIÓN POSTERIOR":2,"PEC DECK":3,"CURL PREDICADOR":3,"ABS":4,"ELEVACIONES LATERALES":4,"CURL INCLINADO":3},
+  martes:{"PRENSA HORIZONTAL":4,"SLDL":3,"EXTENSIÓN CUÁDRICEPS":3,"CURL FEMORAL":4,"SÓLEO":4,"HIP THRUST":4,"GEMELO":4},
   // El EMOM no va por series — 1 es solo el valor que hace que la tarjeta y el
   // resumen de "entreno completo" tengan un número coherente (ver exSets).
-  miercoles:{DOMINADAS:1},
-  jueves:{"PRESS MILITAR":2,"PRESS INCLINADO":3,"ELEVACIONES LATERALES":2,"APERTURAS PAD":3,"EXTENSIÓN POSTERIOR":2,"CURL PREDICADOR":3,"CURL INCLINADO":3,"ELEVACIÓN PIERNAS COLGADO":3},
-  viernes:{DOMINADAS:4,"REMO HAMMER UNILATERAL":4,"JALÓN AL PECHO":2,"JM PRESS":3,"EXTENSIÓN TRÍCEPS UNILATERAL":3,"CURL INVERTIDO":3},
-  sabado:{default:2,"HIP THRUST":4,ABS:3}
+  miercoles:{"DOMINADAS":1,"EXTENSIÓN OVERHEAD":4,"ABS":4,"PRESS FRANCÉS":4,"CURL INVERTIDO":4,"CURL MUÑECA":4},
+  jueves:{"PRESS INCLINADO":4,"CURL PREDICADOR":3,"EXTENSIÓN POSTERIOR":2,"PEC DECK":3,"ELEVACIONES LATERALES":2,"PRESS MILITAR":4,"CURL INCLINADO":3},
+  viernes:{"DOMINADAS":4,"REMO HAMMER":4,"PULLOVER":4,"EXTENSIÓN OVERHEAD":4,"ABS":4,"PRESS FRANCÉS":4,"CURL INVERTIDO":4,"CURL MUÑECA":4},
+  sabado:{"PRENSA HORIZONTAL":4,"SLDL":3,"EXTENSIÓN CUÁDRICEPS":3,"CURL FEMORAL":4,"SÓLEO":4,"HIP THRUST":4,"GEMELO":4}
 };
-// Incremento mínimo real de cada ejercicio, en kg (disco y mancuerna → 2,5 ·
-// polea y pincho → 5). Para DOMINADAS se aplica al lastre, no al peso
-// corporal. Editable desde Ajustes (ver gymtracker_peso_step/getPesoStep) —
-// estos valores son solo el valor de fábrica.
-const PESO_STEP = {
-  "PÉNDULO": 2.5, "SÓLEO": 2.5, "PRESS INCLINADO": 2.5, "SLDL": 2.5, "JM PRESS": 2.5,
-  "CURL PREDICADOR": 2.5, "CURL INVERTIDO": 2.5, "HIP THRUST": 2.5, "REMO HAMMER UNILATERAL": 2.5,
-  "PRESS MILITAR": 2.5, "CURL MANCUERNA": 2.5, "CURL INCLINADO": 2.5, "DOMINADAS": 2.5,
-  "JALÓN AL PECHO": 5, "APERTURAS PAD": 5, "APERTURAS": 5, "EXTENSIÓN POSTERIOR": 5,
-  "EXTENSIÓN TRÍCEPS UNILATERAL": 5, "EXTENSIÓN TRÍCEPS": 5, "EXTENSIÓN CUÁDRICEPS": 5,
-  "EXTENSIÓN FEMORAL": 5, "ELEVACIONES LATERALES": 5, "GEMELO": 5, "ADUCTORES": 5, "ABS": 5,
-  "PRENSA HORIZONTAL": 5, "ABDUCTORES": 5, "ELEVACIÓN PIERNAS COLGADO": 2.5
-};
-const PESO_STEP_DEFAULT = 2.5;
-function getPesoStepOverrides() { try { return JSON.parse(localStorage.getItem("gymtracker_peso_step") || "{}"); } catch { return {}; } }
-function savePesoStepOverrides(o) { localStorage.setItem("gymtracker_peso_step", JSON.stringify(o)); }
-// Capa persistida entre el override (gymtracker_peso_step) y el valor de
-// fábrica (PESO_STEP): la rellena "Empezar de cero" (ver clearAll) al
-// incorporar el override vigente de cada ejercicio como nuevo valor de
-// serie, para que vaciar el override no pierda el ajuste ya hecho a mano.
-function getPesoStepBase() { try { return JSON.parse(localStorage.getItem("gymtracker_peso_step_base") || "{}"); } catch { return {}; } }
-function savePesoStepBase(o) { localStorage.setItem("gymtracker_peso_step_base", JSON.stringify(o)); }
-function getPesoStep(ejercicio) {
-  const o = getPesoStepOverrides();
-  if (o[ejercicio] != null) return o[ejercicio];
-  const base = getPesoStepBase();
-  if (base[ejercicio] != null) return base[ejercicio];
-  return PESO_STEP[ejercicio] || PESO_STEP_DEFAULT;
-}
-function setPesoStep(ejercicio, step) {
-  const o = getPesoStepOverrides();
-  o[ejercicio] = step;
-  savePesoStepOverrides(o);
-}
-// Pega un peso casi-redondo al múltiplo real que toca en ese ejercicio — solo
-// corrige deriva de redondeo (p.ej. 89,8 kg que debería ser 90), nunca un
-// valor legítimo: la tolerancia de 0,5 kg es la que evita que un peso
-// introducido en libras (185 lb = 83,9 kg) se "pegue" a 85 kg y falsee el dato.
-// Se aplica al guardar y al mostrar, jamás al valor que se está tecleando.
-function pegarAlStep(kg, ejercicio) {
-  const n = parseFloat(kg);
-  if (!isFinite(n)) return kg;
-  const step = getPesoStep(ejercicio);
-  const cerca = Math.round(n / step) * step;
-  return Math.abs(n - cerca) < 0.5 ? cerca : n;
-}
-function openPesoStepModal() {
-  renderPesoStepList();
-  document.getElementById("peso-step-modal").classList.add("open");
-}
-function closePesoStepModal() { document.getElementById("peso-step-modal").classList.remove("open"); }
-function renderPesoStepList() {
-  const exs = [...new Set(Object.values(ROUTINE).flat())].sort();
-  document.getElementById("peso-step-list").innerHTML = exs.map(ex => `<div class="paso-row"><span class="paso-name">${ex}</span><div class="paso-inputs"><input class="ex-input paso-input" type="number" step="0.5" min="0.5" value="${getPesoStep(ex)}" onchange="updatePesoStepInput('${ex}', this.value)" title="Incremento (kg)"><input class="ex-input paso-input" type="number" step="1" min="1" value="${techoReps(ex)}" onchange="updateTechoRepsInput('${ex}', this.value)" title="Techo de repeticiones"></div></div>`).join("");
-}
-function updatePesoStepInput(ex, val) {
-  const n = parseFloat(val);
-  if (!isFinite(n) || n <= 0) return;
-  setPesoStep(ex, n);
-}
-function updateTechoRepsInput(ex, val) {
-  const n = parseInt(val);
-  if (!isFinite(n) || n <= 0) return;
-  setTechoReps(ex, n);
-}
-// ─── TECHO DE REPETICIONES (sección 2.2) ─────────────────────────
-// El peso solo sube cuando se llega al techo de reps en todas las series,
-// pero ese techo no puede ser igual en todos los ejercicios: el salto
-// mínimo de peso (getPesoStep) pesa muy distinto según cuánto se mueva ya
-// — un salto del 29% (tríceps unilateral) tira de las reps mucho más que
-// uno del 5% (aperturas pad). El techo se calcula a partir de ese
-// porcentaje y se puede forzar a mano desde Ajustes.
-function getTechoOverrides() { try { return JSON.parse(localStorage.getItem("gymtracker_techo_reps") || "{}"); } catch { return {}; } }
-function saveTechoOverrides(o) { localStorage.setItem("gymtracker_techo_reps", JSON.stringify(o)); }
-// Misma capa persistida que getPesoStepBase(), para el techo de reps.
-function getTechoBase() { try { return JSON.parse(localStorage.getItem("gymtracker_techo_base") || "{}"); } catch { return {}; } }
-function saveTechoBase(o) { localStorage.setItem("gymtracker_techo_base", JSON.stringify(o)); }
-// Último peso registrado del ejercicio, de cualquier día — es solo la base
-// para calcular el % que supone el salto, no una referencia de progresión.
-function ultimoPeso(exName) {
-  const sesiones = getData()
-    .filter(s => s.exercises.some(e => e.name === exName && e.peso))
-    .sort((a, b) => b.date.localeCompare(a.date));
-  if (!sesiones.length) return null;
-  const e = sesiones[0].exercises.find(x => x.name === exName && x.peso);
-  return e ? e.peso : null;
-}
-function techoRepsAuto(exName) {
-  const step = getPesoStep(exName);
-  const ultimo = parseFloat(ultimoPeso(exName));
-  if (!isFinite(ultimo) || ultimo <= 0) return 10;
-  const pct = step / ultimo;
-  if (pct < 0.08) return 10;
-  if (pct < 0.15) return 12;
-  return 15;
-}
-function techoReps(exName) {
-  const o = getTechoOverrides();
-  if (o[exName] != null) return o[exName];
-  const base = getTechoBase();
-  if (base[exName] != null) return base[exName];
-  return techoRepsAuto(exName);
-}
-function setTechoReps(exName, n) {
-  const o = getTechoOverrides();
-  o[exName] = n;
-  saveTechoOverrides(o);
-}
-// Aviso discreto cuando las reps de "Hoy" llegan al techo en todas las
-// series de ESE día (sección 1.4: el techo también se evalúa por día) —
-// solo informa, nunca cambia el peso por su cuenta.
-function techoAvisoHtml(ex) {
-  if (!currentDay) return "";
-  const st = sState[ex]; if (!st) return "";
-  const total = getSeries(currentDay, ex);
-  const sets = parseSeries(st.series || "");
-  const sumSeries = sets.reduce((a, p) => a + p.series, 0);
-  if (!sets.length || sumSeries < total) return "";
-  const techo = techoReps(ex);
-  if (!sets.every(p => p.reps >= techo)) return "";
-  const pesoActual = parseFloat(st.peso);
-  if (!isFinite(pesoActual)) return "";
-  const siguiente = pesoActual + getPesoStep(ex);
-  return `↑ Techo alcanzado · la próxima a ${fmtWeightKg(siguiente)}`;
-}
-// Se llama desde updateSt() al tocar peso/series — refresca el aviso in situ
-// sin reconstruir la tarjeta entera.
-function refreshTechoAviso(ex) {
-  const el = document.getElementById("techo-" + safeId(ex));
-  if (el) el.innerHTML = techoAvisoHtml(ex);
-}
-// HACK se renombró a PÉNDULO (28/09/2026): mismo movimiento, el nombre
-// estaba mal puesto — no es una sustitución, por eso no aparece en
-// EJERCICIOS SUSTITUIDOS. migrateExerciseData() renombra también el
-// histórico para que "PÉNDULO" siga siendo la clave de enlace.
-// EXTENSIÓN TRÍCEPS → EXTENSIÓN TRÍCEPS UNILATERAL y APERTURAS → APERTURAS PAD
-// sí son sustituciones reales (cambio de movimiento/máquina, no de nombre):
-// el nombre viejo se retira de la rutina pero su histórico se deja intacto
-// bajo su propio nombre, consultable desde EJERCICIOS SUSTITUIDOS
-// (ver migrateAperturasPad() / gymtracker_sustituidos).
-const DAY_TITLE = { lunes:"TORSO", martes:"PIERNA", miercoles:"ESPALDA", jueves:"TORSO", viernes:"TORSO", sabado:"PIERNA" };
-const DAY_BG    = { lunes:"PUSH PULL", martes:"LEG DAY", miercoles:"EN CASA", jueves:"PUSH PULL", viernes:"PUSH PULL", sabado:"LEG DAY" };
+
+const DAY_TITLE = { lunes:"TORSO", martes:"PIERNA", miercoles:"BRAZO", jueves:"TORSO", viernes:"ESPALDA", sabado:"PIERNA" };
+const DAY_BG    = { lunes:"PUSH PULL", martes:"LEG DAY", miercoles:"EMOM DAY", jueves:"PUSH PULL", viernes:"PULL DAY", sabado:"LEG DAY" };
 const DAY_IDX   = { lunes:1, martes:2, miercoles:3, jueves:4, viernes:5, sabado:6 };
 const PIERNA = ["martes","sabado"];
 const SINGLE_REF = ["ABS"];
@@ -3082,12 +2908,11 @@ function pesoEquivKgText(ex) {
   return kg === "" ? "" : "≈ " + kg + " kg";
 }
 function fmtWeightRecord(r) {
-  // Pegado al step solo en el espacio donde el número es un kg real: records
-  // legacy (sin pesoUnidad) y records escritos en kg. Un valor escrito en lb
-  // se deja intacto — no hay "step en libras" que tenga sentido físico.
-  if (!r.pesoUnidad) return fmtWeightKg(pegarAlStep(r.peso, r.name));
-  let raw = (r.pesoRaw !== undefined && r.pesoRaw !== "") ? r.pesoRaw : r.peso;
-  if (r.pesoUnidad === "kg") raw = pegarAlStep(raw, r.name);
+  // El valor que tecleó el usuario se respeta tal cual, en su unidad: nada
+  // de redondeos al múltiplo de un incremento, que falseaban los records
+  // metidos en libras (185 lb = 83,91 kg, no 85).
+  if (!r.pesoUnidad) return fmtWeightKg(r.peso);
+  const raw = (r.pesoRaw !== undefined && r.pesoRaw !== "") ? r.pesoRaw : r.peso;
   const v = pesoRawToUnit(raw, r.pesoUnidad, weightUnit);
   return v === "" ? "" : v + " " + weightUnit;
 }
@@ -3104,7 +2929,7 @@ function toggleWeightUnit() {
 // pasada de render (p.ej. initFisico, que antes releía y reparseaba ~20
 // veces) reutilizan el mismo parseo. saveData()/saveFisico() invalidan al
 // instante; también se vacía sola al final del turno por si algo escribe
-// la clave de localStorage directamente (import/clearAll) sin pasar por ahí.
+// la clave de localStorage directamente (import/wipeAllData) sin pasar por ahí.
 let _dataCache = null, _fisicoCache = null;
 function _scheduleCacheClear() { Promise.resolve().then(() => { _dataCache = null; _fisicoCache = null; }); }
 function getData() {
@@ -3163,46 +2988,6 @@ function ajustePesoDespuesEfectivo(ajuste) {
 // Semilla de los dos primeros ajustes técnicos, igual patrón que
 // SUSTITUCIONES_SEED/migrateAperturasPad(): se insertan una sola vez
 // (comprobación por ejercicio+fecha, no por flag) y no se duplican.
-const AJUSTES_TECNICOS_SEED = [
-  { ejercicio: "SLDL", fecha: "2026-11-03",
-    queCambio: "Empezar de pie en vez de desde el suelo · rodilla ligeramente flexionada y fija · cadera hacia atrás · cuello neutro · straps · bajar solo hasta donde la espalda siga recta",
-    porQue: "No notaba el femoral, se escapaba la barra y cargaba la lumbar",
-    pesoAntes: 90, pesoDespues: null },
-  { ejercicio: "PRESS INCLINADO", fecha: "2026-11-02",
-    queCambio: "Bajar el asiento para que los agarres queden a la altura del pecho alto, no de los pezones",
-    porQue: "Enfocar la porción clavicular del pectoral",
-    pesoAntes: 70, pesoDespues: null },
-  { ejercicio: "REMO HAMMER UNILATERAL", fecha: "2026-11-09",
-    queCambio: "Unilateral · agarre supino · fijado al apoyo y sujeto con el otro brazo · rango completo",
-    porQue: "No sentía el dorsal: el trabajo se iba al brazo y al trapecio",
-    pesoAntes: null, pesoDespues: 50 },
-  { ejercicio: "JALÓN AL PECHO", fecha: "2026-11-09",
-    queCambio: "Agarre cerrado a la anchura de las dominadas, en la parte recta de la barra · codos pegados al costado",
-    porQue: "Con el agarre ancho no entraba el dorsal",
-    pesoAntes: null, pesoDespues: 77 }
-];
-function migrateAjustesTecnicosSeed() {
-  const ajustes = getAjustesTecnicos();
-  let changed = false;
-  AJUSTES_TECNICOS_SEED.forEach(seed => {
-    if (!ajustes.some(a => a.ejercicio === seed.ejercicio && a.fecha === seed.fecha)) {
-      ajustes.push(Object.assign({ id: uid() }, seed));
-      changed = true;
-    }
-  });
-  if (changed) saveAjustesTecnicos(ajustes);
-}
-// La fecha sembrada del ajuste de PRESS INCLINADO era 2026-11-05, pero el
-// cambio real (bajar el asiento) se hizo el 2026-11-02, que es cuando se
-// registraron los 70 kg — corrige en el sitio la fecha ya insertada en vez
-// de sembrar un ajuste duplicado con la fecha buena.
-function migrateFechaAjustePressInclinado() {
-  if (localStorage.getItem("gt_migration_press_inclinado_fecha")) return;
-  const ajustes = getAjustesTecnicos();
-  const a = ajustes.find(x => x.ejercicio === "PRESS INCLINADO" && x.fecha === "2026-11-05");
-  if (a) { a.fecha = "2026-11-02"; saveAjustesTecnicos(ajustes); }
-  localStorage.setItem("gt_migration_press_inclinado_fecha", "1");
-}
 let editingAjusteTecnicoId = null;
 function openAjusteTecnicoModal(id) {
   editingAjusteTecnicoId = id || null;
@@ -3258,56 +3043,12 @@ function quickDeleteAjusteTecnico(id) {
 // Todo cambio de histórico vive aquí dentro, cada uno con su propia guarda
 // en localStorage para no aplicarse dos veces ni pisar ediciones manuales
 // futuras del usuario sobre esos mismos ejercicios/fechas.
-function migrateExerciseData() {
-  backupAntesDeMiercoles();
-  migrateOct2026();
-  migrateCurlInvertido20kg();
-  migrateAperturasPad();
-  migrateCurlInclinado();
-  migrateCurlInclinado1211();
-  migratePesoStepCleanup();
-  migrateFechaAjustePressInclinado();
-  migrateRemoHammerUnilateral();
-  migrateAjustesTecnicosSeed();
-  migratePrensaInclinada();
-  migratePrensaInclinada1411();
-  backupAntesDePierna1117();
-  migratePrensaHorizontal();
-  migratePrensaInclinada1411Revert();
-  migrateRegistrosDiaPierna1711();
-  migrateTechoAbductores();
-  migrateTechoElevacionPiernas();
-}
-// Backup de seguridad previo a deshacer la prensa inclinada y a los cambios
-// de reparto de gemelo/sóleo/abductores (17/11/2026) — antes de que
-// cualquiera de las migraciones de abajo toque la forma de los datos.
-function backupAntesDePierna1117() {
-  if (localStorage.getItem("gt_backup_antes_de_pierna_nov17")) return;
-  writeBackupSnapshot("antes-de-pierna-nov17");
-  localStorage.setItem("gt_backup_antes_de_pierna_nov17", "1");
-}
-// Backup de seguridad previo a la migración del miércoles (EMOM de lunes a
-// miércoles, remo hammer a 3 series el lunes y PÉNDULO→PRENSA INCLINADA) —
-// una sola vez, antes de que cualquiera de las tres toque la forma de los datos.
-function backupAntesDeMiercoles() {
-  if (localStorage.getItem("gt_backup_antes_de_miercoles")) return;
-  writeBackupSnapshot("antes-de-miercoles");
-  localStorage.setItem("gt_backup_antes_de_miercoles", "1");
-}
-// REMO HAMMER pasa a unilateral (09/11/2026): mismo movimiento con otro
-// agarre, ajuste técnico, no sustitución — se renombra también el histórico
-// para que "REMO HAMMER UNILATERAL" siga siendo la clave de enlace (mismo
-// patrón que PÉNDULO, ver migrateOct2026).
-function migrateRemoHammerUnilateral() {
-  if (localStorage.getItem("gt_migration_remo_hammer_unilateral")) return;
-  const data = getData();
-  let changed = false;
-  data.forEach(s => s.exercises.forEach(e => {
-    if (e.name === "REMO HAMMER") { e.name = "REMO HAMMER UNILATERAL"; changed = true; }
-  }));
-  if (changed) saveData(data);
-  localStorage.setItem("gt_migration_remo_hammer_unilateral", "1");
-}
+// Vacía desde el 13/12/2026: todas las migraciones que había aquí
+// reescribían histórico de ejercicios que salieron de la rutina (péndulo,
+// JM press, jalón al pecho, aperturas pad, aductores…). Con el reinicio
+// programado no queda histórico que migrar, así que se han eliminado.
+// Si en el futuro hace falta tocar la forma de los datos, el sitio es este.
+function migrateExerciseData() {}
 // Aviso de histórico corregido: una lista de bloques, no uno solo — más de
 // una migración puede tener correcciones pendientes la primera vez que se
 // abre la app tras una actualización (p.ej. CURL INVERTIDO y los decimales
@@ -3324,258 +3065,6 @@ function histFixRowsHtml(corrections) {
   let html = shown.map(c => `${c.label}&nbsp;&nbsp;${c.from}&nbsp;→&nbsp;${c.to}`).join("<br>");
   if (corrections.length > 2) html += `<br>${corrections.length - 2} registros más`;
   return html;
-}
-function migrateOct2026() {
-  if (localStorage.getItem("gt_migration_2026_10_applied")) return;
-  const data = getData();
-  let changed = false;
-  data.forEach(s => {
-    s.exercises.forEach(e => {
-      if (e.name === "HACK") {
-        e.name = "PÉNDULO";
-        changed = true;
-        if (s.date >= "2026-09-01" && s.date < "2026-10-01") e.peso = "140";
-        else if (s.date >= "2026-10-01") e.peso = "160";
-      }
-      if (e.name === "JM PRESS" && s.date !== "2026-10-05") {
-        const w = parseFloat(e.peso);
-        if (!isNaN(w) && w > 70) { e.peso = "70"; changed = true; }
-        if (parseFloat(e.peso) === 70) {
-          if (s.day === "lunes") { e.series = "1x8"; changed = true; }
-          else if (s.day === "viernes") { e.series = "1x8 2x6"; changed = true; }
-        }
-      }
-    });
-  });
-  if (changed) saveData(data);
-  const sust = getSustituciones();
-  if (!sust.some(x => x.idAntiguo === "EXTENSIÓN TRÍCEPS")) {
-    sust.push({ idAntiguo: "EXTENSIÓN TRÍCEPS", nombreAntiguo: "EXTENSIÓN TRÍCEPS", idNuevo: "EXTENSIÓN TRÍCEPS UNILATERAL", nombreNuevo: "EXTENSIÓN TRÍCEPS UNILATERAL", fecha: "2026-09-28" });
-    saveSustituciones(sust);
-  }
-  localStorage.setItem("gt_migration_2026_10_applied", "1");
-}
-// CURL INVERTIDO volvió a la barra Z con 20 kg (16/10/2026→en adelante) tras
-// probar otros pesos/agarres en polea por una molestia de muñeca. Esos
-// registros sueltos de prueba rompen la línea del histórico: una vez que la
-// línea de los 20 kg queda establecida (dos registros consecutivos a 20),
-// cualquier registro posterior que se desvíe de 20 es ese experimento
-// puntual, no progresión real, y se corrige a 20. Lo anterior a la línea no
-// se toca — ahí sí puede haber progresión real hasta llegar a los 20.
-function migrateCurlInvertido20kg() {
-  if (localStorage.getItem("gt_migration_curl_invertido_20")) return;
-  const data = getData();
-  const entries = [];
-  data.forEach(s => s.exercises.forEach(e => { if (e.name === "CURL INVERTIDO" && e.peso) entries.push({ s, e }); }));
-  entries.sort((a, b) => a.s.date.localeCompare(b.s.date));
-  let lineIdx = -1;
-  for (let i = 0; i < entries.length - 1; i++) {
-    if (parseFloat(entries[i].e.peso) === 20 && parseFloat(entries[i + 1].e.peso) === 20) { lineIdx = i; break; }
-  }
-  const corrections = [];
-  if (lineIdx >= 0) {
-    for (let i = lineIdx; i < entries.length; i++) {
-      const { s, e } = entries[i];
-      if (parseFloat(e.peso) !== 20) {
-        corrections.push({ date: s.date, from: e.peso });
-        e.peso = "20";
-        if (e.pesoRaw !== undefined) { e.pesoRaw = "20"; e.pesoUnidad = "kg"; }
-      }
-    }
-    if (corrections.length) saveData(data);
-  }
-  if (corrections.length) pushHistFix({ titulo: "CURL INVERTIDO · vuelta a 20 kg", corrections: corrections.map(c => ({ label: fmtDate(c.date), from: c.from + " kg", to: "20 kg" })) });
-  localStorage.setItem("gt_migration_curl_invertido_20", "1");
-}
-// La conversión kg/lb (antes de B1, ver pesoInputToKg/captureInputs) dejó
-// decimales imposibles en el histórico — un disco no sube de 0,1 en 0,1. Pega
-// cada peso/lastre guardado al múltiplo real del ejercicio (pegarAlStep ya
-// protege los valores legítimos escritos en libras con su tolerancia de
-// 0,5 kg) y lista lo corregido en el mismo aviso de histórico corregido.
-function migratePesoStepCleanup() {
-  if (localStorage.getItem("gt_migration_peso_step_applied")) return;
-  const data = getData();
-  const corrections = [];
-  let changed = false;
-  data.forEach(s => {
-    s.exercises.forEach(e => {
-      if (e.name === "DOMINADAS") {
-        if (Array.isArray(e.lastre)) {
-          e.lastre = e.lastre.map(v => {
-            const n = parseFloat(v);
-            if (!isFinite(n)) return v;
-            const nuevo = pegarAlStep(n, "DOMINADAS");
-            if (nuevo !== n) { corrections.push({ ex: "DOMINADAS (lastre)", from: n, to: nuevo }); changed = true; }
-            return nuevo;
-          });
-        }
-        return;
-      }
-      if (!e.peso) return;
-      const n = parseFloat(e.peso);
-      if (!isFinite(n)) return;
-      const nuevo = pegarAlStep(e.peso, e.name);
-      if (nuevo !== n) {
-        corrections.push({ ex: e.name, from: n, to: nuevo });
-        e.peso = String(nuevo);
-        if (e.pesoRaw !== undefined && (e.pesoUnidad || "kg") === "kg") e.pesoRaw = String(nuevo);
-        changed = true;
-      }
-    });
-  });
-  if (changed) saveData(data);
-  if (corrections.length) {
-    // Siempre en kg, sea la que sea la unidad de pantalla elegida ahora — esto
-    // es limpieza del dato guardado (discos reales), no una lectura en vivo.
-    pushHistFix({
-      titulo: "Decimales de conversión",
-      corrections: corrections.map(c => ({ label: c.ex, from: c.from.toLocaleString("es") + " kg", to: c.to.toLocaleString("es") + " kg" }))
-    });
-  }
-  localStorage.setItem("gt_migration_peso_step_applied", "1");
-}
-// APERTURAS → APERTURAS PAD (15/10/2026): cambio de máquina (agarre con
-// manos → contractora con pads en el antebrazo), es una sustitución real, no
-// un renombrado — el histórico de APERTURAS se queda intacto bajo su propio
-// nombre y el ejercicio nuevo arranca sin referencias (mismo patrón que
-// EXTENSIÓN TRÍCEPS → EXTENSIÓN TRÍCEPS UNILATERAL).
-function migrateAperturasPad() {
-  const sust = getSustituciones();
-  if (sust.some(x => x.idAntiguo === "APERTURAS")) return;
-  sust.push({ idAntiguo: "APERTURAS", nombreAntiguo: "APERTURAS", idNuevo: "APERTURAS PAD", nombreNuevo: "APERTURAS PAD", fecha: "2026-10-15" });
-  saveSustituciones(sust);
-}
-// CURL MANCUERNA → CURL INCLINADO (12/11/2026): de pie con mancuerna a
-// sentado en banco inclinado a 45°, espalda apoyada y codos por detrás del
-// torso — otro ejercicio, no otro nombre, sustitución real (mismo patrón
-// que APERTURAS → APERTURAS PAD).
-function migrateCurlInclinado() {
-  const sust = getSustituciones();
-  if (sust.some(x => x.idAntiguo === "CURL MANCUERNA")) return;
-  sust.push({ idAntiguo: "CURL MANCUERNA", nombreAntiguo: "CURL MANCUERNA", idNuevo: "CURL INCLINADO", nombreNuevo: "CURL INCLINADO", fecha: "2026-11-12" });
-  saveSustituciones(sust);
-}
-// La sesión del jueves 12/11/2026 ya se hizo con el ejercicio nuevo pero se
-// registró bajo el nombre viejo porque el cambio aún no existía en la app
-// (mismo fallo que con APERTURAS PAD) — se renombra solo esa entrada, no
-// las anteriores, para que la próxima vez encuentre su referencia del mismo
-// día en vez de ir a buscar el lunes.
-function migrateCurlInclinado1211() {
-  if (localStorage.getItem("gt_migration_curl_inclinado_1211")) return;
-  const data = getData();
-  const s = data.find(x => x.date === "2026-11-12" && x.day === "jueves");
-  if (s) {
-    const e = s.exercises.find(x => x.name === "CURL MANCUERNA");
-    if (e) { e.name = "CURL INCLINADO"; saveData(data); }
-  }
-  localStorage.setItem("gt_migration_curl_inclinado_1211", "1");
-}
-// PÉNDULO → PRENSA INCLINADA (14/11/2026): otra máquina de cuádriceps, no otro
-// nombre del mismo movimiento — sustitución real (mismo patrón que
-// APERTURAS → APERTURAS PAD / CURL MANCUERNA → CURL INCLINADO). El histórico
-// de PÉNDULO se queda intacto bajo su propio nombre.
-function migratePrensaInclinada() {
-  const sust = getSustituciones();
-  if (sust.some(x => x.idAntiguo === "PÉNDULO")) return;
-  sust.push({ idAntiguo: "PÉNDULO", nombreAntiguo: "PÉNDULO", idNuevo: "PRENSA INCLINADA", nombreNuevo: "PRENSA INCLINADA", fecha: "2026-11-14" });
-  saveSustituciones(sust);
-}
-// La sesión del sábado 14/11/2026 ya se hizo en la prensa (170 kg, 2x12) pero
-// se registró bajo PÉNDULO porque el cambio aún no existía en la app (mismo
-// fallo que con CURL INCLINADO) — se renombra solo esa entrada, no las
-// anteriores, para que la próxima vez encuentre su referencia del mismo día.
-function migratePrensaInclinada1411() {
-  if (localStorage.getItem("gt_migration_prensa_inclinada_1411")) return;
-  const data = getData();
-  const s = data.find(x => x.date === "2026-11-14" && x.day === "sabado");
-  if (s) {
-    const e = s.exercises.find(x => x.name === "PÉNDULO");
-    if (e) { e.name = "PRENSA INCLINADA"; saveData(data); }
-  }
-  localStorage.setItem("gt_migration_prensa_inclinada_1411", "1");
-}
-// PÉNDULO → PRENSA HORIZONTAL (17/11/2026): la prensa inclinada de 45° de
-// arriba pinzaba la cadera, se descartó tras un solo día y nunca fue la
-// sustitución real — se deshace esa entrada y PÉNDULO pasa directo a la
-// prensa horizontal (Technogym, sentado, raíles), que es la que se queda.
-function migratePrensaHorizontal() {
-  if (localStorage.getItem("gt_migration_prensa_horizontal")) return;
-  const sust = getSustituciones().filter(x => !(x.idAntiguo === "PÉNDULO" && x.idNuevo === "PRENSA INCLINADA"));
-  if (!sust.some(x => x.idAntiguo === "PÉNDULO" && x.idNuevo === "PRENSA HORIZONTAL")) {
-    sust.push({ idAntiguo: "PÉNDULO", nombreAntiguo: "PÉNDULO", idNuevo: "PRENSA HORIZONTAL", nombreNuevo: "PRENSA HORIZONTAL", fecha: "2026-11-17" });
-  }
-  saveSustituciones(sust);
-  localStorage.setItem("gt_migration_prensa_horizontal", "1");
-}
-// La prueba de la prensa inclinada del sábado 14/11/2026 (170 kg) fue de un
-// solo día con una escala que no se repite y ensucia la serie de PÉNDULO sin
-// aportar nada — vuelve a ser PÉNDULO y recupera el peso/series/repeticiones
-// del último registro real de PÉNDULO anterior a esa fecha, tal cual están
-// en el histórico (no se inventan números).
-function migratePrensaInclinada1411Revert() {
-  if (localStorage.getItem("gt_migration_prensa_inclinada_1411_revert")) return;
-  const data = getData();
-  const s = data.find(x => x.date === "2026-11-14" && x.day === "sabado");
-  if (s) {
-    const e = s.exercises.find(x => x.name === "PRENSA INCLINADA");
-    if (e) {
-      e.name = "PÉNDULO";
-      const anteriores = data
-        .filter(x => x.date < "2026-11-14" && x.exercises.some(y => y.name === "PÉNDULO"))
-        .sort((a, b) => b.date.localeCompare(a.date));
-      const prev = anteriores.length ? anteriores[0].exercises.find(y => y.name === "PÉNDULO") : null;
-      if (prev) {
-        e.peso = prev.peso; e.pesoRaw = prev.pesoRaw; e.pesoUnidad = prev.pesoUnidad;
-        e.series = prev.series; e.seriesDone = prev.seriesDone;
-      }
-      saveData(data);
-    }
-  }
-  localStorage.setItem("gt_migration_prensa_inclinada_1411_revert", "1");
-}
-// Registros del martes 17/11/2026, guardados con el reparto y los nombres
-// antiguos (antes de este cambio): la prensa ya era la horizontal de verdad
-// (130 kg, 2x12); sóleo y abductores aún no existían ese día en el martes,
-// así que se crean directamente con los valores reales de esa sesión; el
-// gemelo sí estaba pero con 3 series — se deja en 2.
-function migrateRegistrosDiaPierna1711() {
-  if (localStorage.getItem("gt_migration_dia_pierna_1711")) return;
-  const data = getData();
-  const s = data.find(x => x.date === "2026-11-17" && x.day === "martes");
-  if (s) {
-    const prensa = s.exercises.find(x => x.name === "PRENSA INCLINADA");
-    if (prensa) prensa.name = "PRENSA HORIZONTAL";
-    const gemelo = s.exercises.find(x => x.name === "GEMELO");
-    if (gemelo) {
-      gemelo.series = trimSeriesToSets(gemelo.series, 2);
-      if (gemelo.seriesDone > 2) gemelo.seriesDone = 2;
-    }
-    if (!s.exercises.some(x => x.name === "SÓLEO")) {
-      s.exercises.push({ name: "SÓLEO", peso: "60", pesoRaw: "60", pesoUnidad: "kg", series: "2x12", done: true, seriesDone: 2, prog: null });
-    }
-    if (!s.exercises.some(x => x.name === "ABDUCTORES")) {
-      s.exercises.push({ name: "ABDUCTORES", peso: "60", pesoRaw: "60", pesoUnidad: "kg", series: "2x12", done: true, seriesDone: 2, prog: null });
-    }
-    saveData(data);
-  }
-  localStorage.setItem("gt_migration_dia_pierna_1711", "1");
-}
-// Techo de repeticiones de ABDUCTORES fijado a 15, como el resto de
-// aislados de placas (ver techoRepsAuto) — el cálculo automático daría 10
-// para su peso real (60 kg con step 5), así que se fuerza a mano una vez;
-// editable después desde Ajustes como cualquier otro techo.
-function migrateTechoAbductores() {
-  if (localStorage.getItem("gt_migration_techo_abductores")) return;
-  setTechoReps("ABDUCTORES", 15);
-  localStorage.setItem("gt_migration_techo_abductores", "1");
-}
-// ELEVACIÓN PIERNAS COLGADO empieza a peso corporal (0 kg): techoRepsAuto no
-// tiene con qué calcular el % del salto de lastre y cae a 10 por defecto —
-// se fuerza a 15 una vez, igual que ABDUCTORES arriba.
-function migrateTechoElevacionPiernas() {
-  if (localStorage.getItem("gt_migration_techo_elevacion_piernas")) return;
-  setTechoReps("ELEVACIÓN PIERNAS COLGADO", 15);
-  localStorage.setItem("gt_migration_techo_elevacion_piernas", "1");
 }
 // Aviso de histórico corregido (CURL INVERTIDO) — se enseña una sola vez;
 // la guarda de migrateCurlInvertido20kg() ya impide que se recalculen
@@ -3787,25 +3276,26 @@ function calc1RM(peso, ser) { if (!peso || !ser) return null; const w = parseFlo
 
 // ─── VOLUMEN POR GRUPO MUSCULAR ─────────────────────────────────
 const MUSCLE = {
-  "DOMINADAS":"Espalda", "REMO HAMMER UNILATERAL":"Espalda", "JALÓN AL PECHO":"Espalda",
-  "CURL PREDICADOR":"Bíceps", "CURL MANCUERNA":"Bíceps", "CURL INCLINADO":"Bíceps",
-  "CURL INVERTIDO":"Antebrazo",
+  "DOMINADAS":"Espalda", "REMO HAMMER":"Espalda", "PULLOVER":"Espalda",
+  "CURL PREDICADOR":"Bíceps", "CURL INCLINADO":"Bíceps",
+  "CURL INVERTIDO":"Antebrazo", "CURL MUÑECA":"Antebrazo",
   "PRESS MILITAR":"Hombro", "ELEVACIONES LATERALES":"Hombro", "EXTENSIÓN POSTERIOR":"Hombro",
-  "PRESS INCLINADO":"Pecho", "APERTURAS":"Pecho", "APERTURAS PAD":"Pecho",
-  "JM PRESS":"Tríceps", "EXTENSIÓN TRÍCEPS":"Tríceps", "EXTENSIÓN TRÍCEPS UNILATERAL":"Tríceps",
-  "PÉNDULO":"Cuádriceps", "PRENSA HORIZONTAL":"Cuádriceps", "EXTENSIÓN CUÁDRICEPS":"Cuádriceps",
-  "SLDL":"Femoral", "EXTENSIÓN FEMORAL":"Femoral",
-  "HIP THRUST":"Glúteo", "ABDUCTORES":"Glúteo",
-  "GEMELO":"Gemelo", "SÓLEO":"Gemelo",
-  "ADUCTORES":"Aductor",
-  "ABS":"Abdomen", "ELEVACIÓN PIERNAS COLGADO":"Abdomen"
+  "PRESS INCLINADO":"Pecho", "PEC DECK":"Pecho",
+  "PRESS FRANCÉS":"Tríceps", "EXTENSIÓN OVERHEAD":"Tríceps",
+  "PRENSA HORIZONTAL":"Cuádriceps", "EXTENSIÓN CUÁDRICEPS":"Cuádriceps",
+  "SLDL":"Femoral", "CURL FEMORAL":"Femoral",
+  "HIP THRUST":"Glúteo",
+  "GEMELO":"Gemelo", "SÓLEO":"Sóleo",
+  "ABS":"Abdomen"
 };
+
 const MUSCLE_COLOR = {
   "Espalda":"#2979ff", "Pecho":"#ef4444", "Hombro":"#ffd60a",
   "Bíceps":"#22c55e", "Tríceps":"#a78bfa", "Antebrazo":"#5ac8fa",
   "Cuádriceps":"#ff9f0a", "Femoral":"#ff6482", "Glúteo":"#ff375f",
-  "Gemelo":"#64d2ff", "Abdomen":"#bf5af2", "Aductor":"#00c7be"
+  "Gemelo":"#64d2ff", "Sóleo":"#00c7be", "Abdomen":"#bf5af2"
 };
+
 function exSets(e) {
   if (e.emomReps || e.emomMins || e.testReps) return e.done ? 1 : 0;
   const p = parseSeries(e.series);
@@ -4304,14 +3794,12 @@ function buildNormalExerciseCard(ex) {
   const refToggleHtml = `<button type="button" class="ref-toggle" id="reftog-${id}" onclick="toggleRefFold(event,'${ex}')" aria-expanded="${refOpen}" aria-label="${refOpen ? "Ocultar última vez" : "Mostrar última vez"}">i</button>`;
   const lastPesoKg = cmpRef && cmpRef.peso ? parseFloat(cmpRef.peso) : null;
   const pesoProg = progInputAttrs(sState[ex].peso, lastPesoKg);
-  const techoHtml = canProg ? `<div class="techo-aviso" id="techo-${id}">${techoAvisoHtml(ex)}</div>` : "";
-  const homeNoteHtml = ex === "ELEVACIÓN PIERNAS COLGADO" ? `<div class="emom-note">en casa</div>` : "";
   const card = document.createElement("div");
   card.className = "ex-card" + (done ? " done" : "");
   card.id = id;
   card.dataset.ex = ex; card.dataset.kind = "normal";
   observeReveal(card);
-  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}${nameBadge}</span><div class="dots-row"><span class="dot-count tnum" id="dc-${id}">${checked}/${total}</span>${dots}</div></div>${homeNoteHtml}<div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span><button type="button" class="unit-toggle" onclick="toggleWeightUnit()">${weightUnit}</button></div><input class="ex-input${pesoProg.cls}"${pesoProg.style} placeholder="Peso (${weightUnit})" type="number" inputmode="decimal" value="${pesoDisplayValue(ex)}" data-rendered="${pesoDisplayValue(ex)}" data-last-val="${lastPesoKg != null ? lastPesoKg : ""}" ${done?"disabled":""} data-ex="${ex}" data-field="peso" oninput="updateSt(this)"><span class="peso-equiv tnum" id="pe-${id}">${equivTxt}</span><input class="ex-input" placeholder="Series" value="${sState[ex].series}" ${done?"disabled":""} data-ex="${ex}" data-field="series" oninput="updateSt(this)">${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left">${progLeft}</div>${refToggleHtml}</div>${techoHtml}</div>`;
+  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}${nameBadge}</span><div class="dots-row"><span class="dot-count tnum" id="dc-${id}">${checked}/${total}</span>${dots}</div></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span><button type="button" class="unit-toggle" onclick="toggleWeightUnit()">${weightUnit}</button></div><input class="ex-input${pesoProg.cls}"${pesoProg.style} placeholder="Peso (${weightUnit})" type="number" inputmode="decimal" value="${pesoDisplayValue(ex)}" data-rendered="${pesoDisplayValue(ex)}" data-last-val="${lastPesoKg != null ? lastPesoKg : ""}" ${done?"disabled":""} data-ex="${ex}" data-field="peso" oninput="updateSt(this)"><span class="peso-equiv tnum" id="pe-${id}">${equivTxt}</span><input class="ex-input" placeholder="Series" value="${sState[ex].series}" ${done?"disabled":""} data-ex="${ex}" data-field="series" oninput="updateSt(this)">${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left">${progLeft}</div>${refToggleHtml}</div></div>`;
   return card;
 }
 function renderExercises() {
@@ -4583,7 +4071,7 @@ function buildEMOMCard(ex) {
   card.id = id;
   card.dataset.ex = ex; card.dataset.kind = "emom";
   observeReveal(card);
-  card.innerHTML = `<div class="emom-hdr"><span class="ex-name" style="color:var(--amber)">EMOM</span><span class="emom-badge">DOMINADAS</span></div><div class="emom-body"><div class="emom-note">en casa</div><div style="margin-bottom:12px">${refHtml}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px"><div><div class="emom-lbl">Reps por minuto</div><input class="ex-input" type="number" inputmode="numeric" value="${st.emomReps||""}" ${st.done?"disabled":""} oninput="updateEmom('${ex}','emomReps',this.value)"></div><div><div class="emom-lbl">Minutos</div><input class="ex-input" type="number" inputmode="numeric" value="${st.emomMins||""}" ${st.done?"disabled":""} oninput="updateEmom('${ex}','emomMins',this.value)"></div></div><div class="emom-total-bar"><span style="font-size:11px;color:var(--text-2);text-transform:uppercase;letter-spacing:0.5px;font-weight:700">Total reps</span><span class="emom-total-val" id="emom-tot-${id}">${total||"—"}</span></div><button class="emom-action" onclick="toggleEmomDone('${ex}')">${st.done?"Reabrir":"Marcar completado"}</button></div>`;
+  card.innerHTML = `<div class="emom-hdr"><span class="ex-name" style="color:var(--amber)">EMOM</span><span class="emom-badge">DOMINADAS</span></div><div class="emom-body"><div style="margin-bottom:12px">${refHtml}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px"><div><div class="emom-lbl">Reps por minuto</div><input class="ex-input" type="number" inputmode="numeric" value="${st.emomReps||""}" ${st.done?"disabled":""} oninput="updateEmom('${ex}','emomReps',this.value)"></div><div><div class="emom-lbl">Minutos</div><input class="ex-input" type="number" inputmode="numeric" value="${st.emomMins||""}" ${st.done?"disabled":""} oninput="updateEmom('${ex}','emomMins',this.value)"></div></div><div class="emom-total-bar"><span style="font-size:11px;color:var(--text-2);text-transform:uppercase;letter-spacing:0.5px;font-weight:700">Total reps</span><span class="emom-total-val" id="emom-tot-${id}">${total||"—"}</span></div><button class="emom-action" onclick="toggleEmomDone('${ex}')">${st.done?"Reabrir":"Marcar completado"}</button></div>`;
   return card;
 }
 
@@ -4691,7 +4179,7 @@ function tickDot(ex, idx) {
     // sesión — una sola vez por ejercicio y sesión (ver prCheckedExs).
     if (ex !== "DOMINADAS" && !prCheckedExs.has(ex)) {
       prCheckedExs.add(ex);
-      const pesoOut = String(pegarAlStep(sState[ex].peso || "", ex));
+      const pesoOut = String(sState[ex].peso || "");
       checkPR({ date: currentDate, exercises: [{ name: ex, peso: pesoOut, series: sState[ex].series || "" }] });
     }
     setTimeout(() => {
@@ -4732,7 +4220,6 @@ function updateSt(inp) {
     sState[ex].lastre[parseInt(inp.dataset.idx) || 0] = inp.value;
     paintProgresion(inp, inp.value, inp.dataset.lastVal);
   } else sState[ex][f] = inp.value;
-  if (ex !== "DOMINADAS" && (f === "peso" || f === "series")) refreshTechoAviso(ex);
   persistDraft();
 }
 function toggleProg(ex) {
@@ -4897,14 +4384,11 @@ function saveSession() {
     if (mode === "test") return { name: ex, testReps: st.testReps || "", pesoCorporal: getPesoCorporalAt(currentDate), done: st.done || false };
     if (ex === "DOMINADAS") {
       const total = getSeries(currentDay, ex);
-      const la = lastreArr({ lastre: st.lastre }, total).map(v => pegarAlStep(v, "DOMINADAS"));
+      const la = lastreArr({ lastre: st.lastre }, total);
       return { name: ex, lastre: la, series: st.series || "", pesoCorporal: getPesoCorporalAt(currentDate), done: st.done || false, seriesDone: sChecks[ex] || 0 };
     }
-    // Pegado al step al guardar (nunca mientras se teclea, ver updateSt/
-    // captureCardInputs): si el usuario tecleó en kg, pesoRaw vive en el
-    // mismo espacio que peso y se corrige igual; si tecleó en lb, pesoRaw no
-    // se toca — el step es un concepto en kg, no hay equivalente en libras.
-    const pesoOut = String(pegarAlStep(st.peso || "", ex));
+    // El peso se guarda exactamente como se tecleó, en su unidad.
+    const pesoOut = String(st.peso || "");
     let pesoRawOut = st.pesoRaw !== undefined ? st.pesoRaw : (st.peso || "");
     if ((st.pesoUnidad || "kg") === "kg" && pesoRawOut !== "") pesoRawOut = pesoOut;
     return { name: ex, peso: pesoOut, pesoRaw: pesoRawOut, pesoUnidad: st.pesoUnidad || "kg", series: st.series || "", done: st.done || false, seriesDone: sChecks[ex] || 0, prog: st.prog || null };
@@ -7088,7 +6572,7 @@ async function exportInformePDF() {
 }
 
 // ─── EXPORT / IMPORT ───────────────────────────────────────────
-// silent=true (usado por clearAll antes de "Empezar de cero") omite el toast
+// silent=true omite el toast
 // propio — el flujo de borrado ya informa con sus propios avisos — y
 // devuelve true/false en vez de asumir que la exportación nunca falla.
 function exportJSON(silent) {
@@ -7139,61 +6623,64 @@ function handleImport(e) {
   };
   reader.readAsText(file); e.target.value = "";
 }
-// "Empezar de cero": borra entrenos/físico/dominadas/sustituciones/ajustes
-// técnicos y pliega los overrides vigentes de incremento/techo en la capa
-// _base (ver getPesoStepBase/getTechoBase) para que, aun vaciando el
-// override, cada ejercicio siga pesando/topando igual que justo antes del
-// borrado — la rutina es el punto de partida, no el resultado de un
-// historial de ajustes. Las preferencias (unidad, carrusel, descanso,
-// mostrar última vez) no se tocan. Exporta un backup antes de borrar nada
-// y no borra si la exportación falla.
-function clearAll() {
-  if (!confirm("¿Empezar de cero?\n\nSe borrará: entrenos, pesos, medidas, calorías, macros, dominadas, sustituciones y ajustes técnicos.\n\nLa rutina y tus preferencias (unidad, carrusel, descanso) no se tocan.\n\nAntes de borrar se exportará un backup automático.")) return;
+// ─── REINICIOS PROGRAMADOS ───────────────────────────────────────
+// Dos borrados totales, cada uno de una sola vez:
+//   · gt_reset_pruebas_2026 — sin fecha, se dispara en el primer arranque
+//     con la rutina nueva dentro. Diciembre de 2026 es el mes de pruebas.
+//   · gt_reset_enero_2027 — el 1 de enero de 2027, el día 1 real del
+//     histórico del año. Los registros de prueba no deben mezclarse con él.
+// Cada uno deja un backup completo en IndexedDB ANTES de borrar y marca su
+// flag para no repetirse nunca. Si el backup falla no se borra nada.
+// El usuario ya no tiene botón de "Empezar de cero": cualquier borrado
+// posterior se añade aquí por código.
+const RESETS = [
+  { flag: "gt_reset_pruebas_2026", desde: null },
+  { flag: "gt_reset_enero_2027",   desde: "2027-01-01" }
+];
 
-  const exported = exportJSON(true);
-  if (!exported) { showToast("No se ha podido exportar el backup — no se ha borrado nada"); return; }
+// Igual que writeBackupSnapshot() pero informando de si ha ido bien: un
+// reinicio nunca debe borrar datos sin una copia guardada.
+function writeBackupSnapshotStrict(reason) {
+  return openBackupDB().then(db => new Promise((resolve, reject) => {
+    const snapshot = { ts: Date.now(), reason: reason || "auto", data: snapshotAllLocalStorage() };
+    const tx = db.transaction(IDB_STORE, "readwrite");
+    tx.objectStore(IDB_STORE).add(snapshot);
+    tx.oncomplete = () => pruneOldBackups(db).then(() => resolve(true)).catch(() => resolve(true));
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  })).then(() => true).catch(() => false);
+}
 
-  if (!confirm("Backup exportado y descargado.\n\nPulsa Aceptar para confirmar que lo tienes a salvo y borrar todos los datos ahora.")) {
-    showToast("Borrado cancelado — el backup ya está exportado");
-    return;
-  }
-
-  // Incorpora el override vigente de cada ejercicio como nuevo valor de
-  // serie antes de vaciar el override (ver comentario de getPesoStepBase).
-  const pesoOv = getPesoStepOverrides();
-  const pesoBase = getPesoStepBase();
-  Object.keys(pesoOv).forEach(ex => { pesoBase[ex] = pesoOv[ex]; });
-  savePesoStepBase(pesoBase);
-  localStorage.removeItem("gymtracker_peso_step");
-
-  const techoOv = getTechoOverrides();
-  const techoBase = getTechoBase();
-  Object.keys(techoOv).forEach(ex => { techoBase[ex] = techoOv[ex]; });
-  saveTechoBase(techoBase);
-  localStorage.removeItem("gymtracker_techo_reps");
-
-  localStorage.removeItem("gymtracker_v2"); localStorage.removeItem("gymtracker_fisico");
-  _dataCache = null; _fisicoCache = null;
-  localStorage.removeItem("gymtracker_dominadas_extra");
-  localStorage.removeItem("gymtracker_sustituidos");
-  localStorage.removeItem("gymtracker_ajustes_tecnicos");
-  localStorage.removeItem("gt_act_ov");
-  localStorage.removeItem("gt_hist_fix_pending");
+// Borra TODOS los datos del usuario. No toca las preferencias de uso
+// (unidad, carrusel, descanso) ni la rutina, que vive en el código.
+// No actualiza la pantalla porque quien la llama recarga la página.
+function wipeAllData() {
+  [
+    "gymtracker_v2", "gymtracker_fisico", "gymtracker_dominadas_extra",
+    "gymtracker_sustituidos", "gymtracker_ajustes_tecnicos",
+    "gymtracker_peso_step", "gymtracker_peso_step_base",
+    "gymtracker_techo_reps", "gymtracker_techo_base",
+    "gt_act_ov", "gt_hist_fix_pending", "gt_cleared_at"
+  ].forEach(k => localStorage.removeItem(k));
   clearAllDrafts();
-  // Marca explícita para no ofrecer restaurar el backup justo después de un borrado intencional.
-  localStorage.setItem("gt_cleared_at", String(Date.now()));
+  _dataCache = null; _fisicoCache = null;
   actOverrides = {};
   sState = {}; sChecks = {}; currentDay = null; exCarouselIndex = 0; openRefPanel = null;
-  document.getElementById("ex-list").innerHTML = "";
-  document.getElementById("ex-carousel-track").innerHTML = "";
-  document.querySelectorAll(".day-btn").forEach(b => b.classList.remove("selected"));
-  document.getElementById("ex-eyebrow").style.display = "none";
-  document.getElementById("ex-index-bar").style.display = "none";
-  document.getElementById("ex-carousel").style.display = "none";
-  checkOrphanDraft();
-  updateTodayHero(); renderDomExtraCard();
-  renderPesoStepList();
-  showToast("Listo — empezando de cero", "ok");
+}
+
+// Se llama al arrancar, antes de cualquier migración de histórico. Tras
+// borrar recarga la página para que la app se dibuje ya vacía.
+async function runProgrammedResets() {
+  for (const r of RESETS) {
+    if (localStorage.getItem(r.flag)) continue;
+    if (r.desde && todayStr() < r.desde) continue;
+    const ok = await writeBackupSnapshotStrict(r.flag);
+    if (!ok) { console.warn("Reinicio " + r.flag + " abortado: no se ha podido guardar el backup"); continue; }
+    wipeAllData();
+    localStorage.setItem(r.flag, new Date().toISOString());
+    location.reload();
+    return;
+  }
 }
 function closeModal(id) {
   const m = document.getElementById(id);
@@ -7369,6 +6856,7 @@ if (!localStorage.getItem("gt_backup_antes_autoguardado")) {
   writeBackupSnapshot("antes-de-autoguardado");
   localStorage.setItem("gt_backup_antes_autoguardado", "1");
 }
+runProgrammedResets();
 migrateLegacyDraft();
 pruneOldDrafts();
 migrateExerciseData();
