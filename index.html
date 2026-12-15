@@ -668,6 +668,15 @@ body::after {
 .prog-switch.state-on .switch-thumb { transform: translateX(23px); background: rgba(255,255,255,0.85); box-shadow: 0 0 10px rgba(255,255,255,0.5); }
 .lastre-grid { display: grid; gap: 6px; }
 .reps-grid { margin-top: 2px; }
+.placa-add { display: grid; grid-template-columns: 1fr 70px 70px auto; gap: 8px; align-items: center; }
+.placa-add .ex-input { padding: 10px 8px; }
+.placa-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); }
+.placa-row:first-child { border-top: none; }
+.placa-row-txt { font-size: 13px; color: var(--text); }
+.placa-row-txt b { font-weight: 700; }
+.placa-row-del { background: none; border: none; color: var(--red); font-size: 18px; line-height: 1; cursor: pointer; padding: 4px 8px; }
+.placa-empty { font-size: 12px; color: var(--text-3); text-align: center; padding: 18px 0; }
+.placa-ref { display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 5px; font-size: 10px; font-weight: 700; color: var(--text-3); background: rgba(255,255,255,0.06); vertical-align: 1px; }
 .lastre-lbl-row { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-3); margin: 8px 0 2px; }
 .rep-input { font-variant-numeric: tabular-nums; }
 .lastre-serie { display: flex; flex-direction: column; gap: 4px; }
@@ -2437,6 +2446,15 @@ input:focus, select:focus, textarea:focus {
 
 
   <div class="sett-group">
+    <div class="sett-group-title">Máquinas</div>
+    <div class="sett-note">Para las máquinas que tienen el número borrado en las placas: apunta aquí a qué placa corresponde cada peso y en la tarjeta del ejercicio te saldrá el número al lado.</div>
+    <div class="sett-row" onclick="openPlacasModal()">
+      <div class="sett-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="4" y="5" width="16" height="3" rx="1"/><rect x="4" y="10.5" width="16" height="3" rx="1"/><rect x="4" y="16" width="16" height="3" rx="1"/></svg></div>
+      <span>Placas por ejercicio</span>
+    </div>
+  </div>
+
+  <div class="sett-group">
     <div class="sett-group-title">Objetivos de macros</div>
     <div class="sett-note">En gramos por kilo de peso corporal. Puedes rellenar solo el mínimo, solo el máximo, o los dos — vacío es "sin objetivo".</div>
     <div class="macroobj-row">
@@ -2478,6 +2496,26 @@ input:focus, select:focus, textarea:focus {
   </div>
 
   <input type="file" id="import-file" accept=".json" style="display:none" onchange="handleImport(event)">
+
+<!-- ───── PLACAS POR EJERCICIO ───── -->
+<div id="placas-modal" class="modal-shroud" onclick="closePlacasModal()">
+  <div class="modal-sheet" onclick="event.stopPropagation()">
+    <div class="modal-grab"></div>
+    <div style="font-family:var(--font-disp);font-size:24px;letter-spacing:0.5px;margin-bottom:6px;text-transform:uppercase;">Placas por ejercicio</div>
+    <div class="sett-note" style="padding:0 0 12px">Apunta el peso y la placa que le corresponde. En la tarjeta saldrá el número junto al peso.</div>
+    <div class="placa-add">
+      <label class="sr-only" for="placa-ex">Ejercicio</label>
+      <select class="ex-input" id="placa-ex"></select>
+      <label class="sr-only" for="placa-kg">Peso en kg</label>
+      <input class="ex-input" id="placa-kg" type="number" inputmode="decimal" step="0.5" min="0" placeholder="kg">
+      <label class="sr-only" for="placa-n">Número de placa</label>
+      <input class="ex-input" id="placa-n" type="number" inputmode="numeric" step="1" min="1" placeholder="placa">
+      <button class="f-btn" onclick="addPlaca()">Añadir</button>
+    </div>
+    <div id="placas-list" style="max-height:48vh;overflow-y:auto;margin:14px 0 18px"></div>
+    <button class="cta-save" onclick="closePlacasModal()" style="width:100%;border:none;border-radius:14px;padding:14px;font-family:var(--font-disp);font-size:17px;letter-spacing:0.8px;cursor:pointer;text-transform:uppercase;">Listo</button>
+  </div>
+</div>
 
   <div style="text-align:center;padding:24px 0 16px;font-size:11px;color:var(--text-4);font-family:var(--font-mono);letter-spacing:0.4px;">
     GYM TRACKER · POR JO$E
@@ -2674,11 +2712,11 @@ input:focus, select:focus, textarea:focus {
    ============================================================ */
 
 // ─── VERSIÓN Y BACKUPS ───────────────────────────────────────────
-const APP_VERSION = 19;
+const APP_VERSION = 21;
 // Fecha/hora de la última actualización visible en Ajustes (sin número de
 // versión) — se actualiza a mano con cada cambio, leyendo la hora real
 // (TZ=Europe/Madrid date "+%d %b %Y %H:%M"), nunca a ojo.
-const APP_UPDATED_AT = "15 dic 2026 12:00";
+const APP_UPDATED_AT = "15 dic 2026 12:35";
 
 const IDB_NAME = "gymtracker_backups_db";
 const IDB_STORE = "snapshots";
@@ -2905,12 +2943,77 @@ function pesoDisplayValue(ex) {
   const raw = (st.pesoRaw !== undefined && st.pesoRaw !== "") ? st.pesoRaw : st.peso;
   return pesoRawToUnit(raw, st.pesoUnidad || "kg", weightUnit);
 }
+// ─── PLACAS (referencia de máquina) ──────────────────────────────
+// Algunas máquinas tienen el número de kilos borrado en las placas. Aquí se
+// apunta, UNA VEZ y desde Ajustes, a qué placa corresponde cada peso de cada
+// ejercicio; en la tarjeta sale el número en pequeño junto al peso, sin
+// poder tocarlo, para no tener que ir a mirarlo a otra máquina.
+// Forma: { "PULLOVER": { "40": "5", "45": "6" } }
+function getPlacas() { try { return JSON.parse(localStorage.getItem("gymtracker_placas") || "{}"); } catch { return {}; } }
+function savePlacas(o) { localStorage.setItem("gymtracker_placas", JSON.stringify(o)); }
+// Clave: el peso en kg sin ceros de más, para que 60 y 60.0 sean lo mismo.
+function placaKey(kg) { const n = parseFloat(kg); return isFinite(n) ? String(n) : ""; }
+function placaDe(ex, kg) {
+  const k = placaKey(kg); if (!k) return null;
+  const p = getPlacas()[ex];
+  return p && p[k] != null ? p[k] : null;
+}
+// El número en pequeño que acompaña al peso en la tarjeta.
+function placaBadgeHtml(ex) {
+  const st = sState[ex]; if (!st) return "";
+  const pl = placaDe(ex, st.peso);
+  return pl == null ? "" : ` <span class="placa-ref" title="placa ${pl}">${pl}</span>`;
+}
+function openPlacasModal() {
+  const sel = document.getElementById("placa-ex");
+  const exs = [...new Set(Object.values(ROUTINE).flat())].filter(x => x !== "DOMINADAS").sort();
+  sel.innerHTML = exs.map(ex => `<option value="${ex}">${ex}</option>`).join("");
+  renderPlacasList();
+  document.getElementById("placas-modal").classList.add("open");
+}
+function closePlacasModal() { document.getElementById("placas-modal").classList.remove("open"); }
+function renderPlacasList() {
+  const p = getPlacas(), filas = [];
+  Object.keys(p).sort().forEach(ex => {
+    Object.keys(p[ex]).sort((a, b) => parseFloat(a) - parseFloat(b)).forEach(kg => {
+      filas.push(`<div class="placa-row"><span class="placa-row-txt">${ex} · ${kg} kg → placa <b>${p[ex][kg]}</b></span><button class="placa-row-del" onclick="delPlaca('${ex.replace(/'/g, "\\'")}','${kg}')" aria-label="Quitar">×</button></div>`);
+    });
+  });
+  document.getElementById("placas-list").innerHTML = filas.length ? filas.join("") : '<div class="placa-empty">Todavía no has apuntado ninguna</div>';
+}
+function addPlaca() {
+  const ex = document.getElementById("placa-ex").value;
+  const kg = placaKey(document.getElementById("placa-kg").value);
+  const n = parseInt(document.getElementById("placa-n").value);
+  if (!ex || !kg || !isFinite(n) || n <= 0) { showToast("Falta el peso o el número de placa"); return; }
+  const p = getPlacas();
+  if (!p[ex]) p[ex] = {};
+  p[ex][kg] = String(n);
+  savePlacas(p);
+  document.getElementById("placa-kg").value = "";
+  document.getElementById("placa-n").value = "";
+  renderPlacasList();
+  if (currentDay) renderExercises();
+  showToast("Guardado", "ok");
+}
+function delPlaca(ex, kg) {
+  const p = getPlacas();
+  if (p[ex]) { delete p[ex][kg]; if (!Object.keys(p[ex]).length) delete p[ex]; }
+  savePlacas(p);
+  renderPlacasList();
+  if (currentDay) renderExercises();
+}
 function pesoEquivKgText(ex) {
   const st = sState[ex]; if (!st || weightUnit !== "lb") return "";
   const raw = (st.pesoRaw !== undefined && st.pesoRaw !== "") ? st.pesoRaw : st.peso;
   if (raw === "" || raw == null) return "";
   const kg = pesoRawToUnit(raw, st.pesoUnidad || "kg", "kg");
   return kg === "" ? "" : "≈ " + kg + " kg";
+}
+// Equivalencia + número de placa: lo que va bajo el campo de peso.
+function pesoEquivHtml(ex) {
+  const eq = pesoEquivKgText(ex);
+  return (eq ? eq.replace(/&/g, "&amp;").replace(/</g, "&lt;") : "") + placaBadgeHtml(ex);
 }
 function fmtWeightRecord(r) {
   // El valor que tecleó el usuario se respeta tal cual, en su unidad: nada
@@ -3839,7 +3942,7 @@ function buildNormalExerciseCard(ex) {
   let dots = "";
   for (let i = 0; i < total; i++) dots += `<span class="dot ${i<checked?"on":""}"></span>`;
   const progAria = sState[ex].prog === "up" ? "Progresión: subir peso. Toca para cambiar a mantener." : "Progresión: mantener peso. Toca para cambiar a subir.";
-  const progLeft = canProg ? `<span class="prog-lbl">Próxima vez</span><button type="button" class="prog-switch-hit" onclick="toggleProg('${ex}')" aria-label="${progAria}"><span class="prog-switch${sState[ex].prog==="eq"?" state-eq":""}${sState[ex].prog==="up"?" state-up":""}"><span class="switch-thumb"></span></span></button>` : "";
+  const progLeft = canProg ? `<button type="button" class="prog-switch-hit" onclick="toggleProg('${ex}')" aria-label="${progAria}"><span class="prog-switch${sState[ex].prog==="eq"?" state-eq":""}${sState[ex].prog==="up"?" state-up":""}"><span class="switch-thumb"></span></span></button>` : "";
   const equivTxt = pesoEquivKgText(ex);
   const refOpen = showLastAlways || openRefPanel === ex;
   const refOverlayHtml = `<div class="ex-ref-overlay${refOpen ? " open" : ""}" id="ref-${id}">${refHtml}</div>`;
@@ -3851,7 +3954,7 @@ function buildNormalExerciseCard(ex) {
   card.id = id;
   card.dataset.ex = ex; card.dataset.kind = "normal";
   observeReveal(card);
-  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}${nameBadge}</span><div class="dots-row"><span class="dot-count tnum" id="dc-${id}">${checked}/${total}</span>${dots}</div></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span><button type="button" class="unit-toggle" onclick="toggleWeightUnit()">${weightUnit}</button></div><input class="ex-input${pesoProg.cls}"${pesoProg.style} placeholder="Peso (${weightUnit})" type="number" inputmode="decimal" value="${pesoDisplayValue(ex)}" data-rendered="${pesoDisplayValue(ex)}" data-last-val="${lastPesoKg != null ? lastPesoKg : ""}" ${done?"disabled":""} data-ex="${ex}" data-field="peso" oninput="updateSt(this)"><span class="peso-equiv tnum" id="pe-${id}">${equivTxt}</span>${repsGridHtml(ex, total, done)}${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left">${progLeft}</div>${refToggleHtml}</div></div>`;
+  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}${nameBadge}</span><div class="dots-row"><span class="dot-count tnum" id="dc-${id}">${checked}/${total}</span>${dots}</div></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span><button type="button" class="unit-toggle" onclick="toggleWeightUnit()">${weightUnit}</button></div><input class="ex-input${pesoProg.cls}"${pesoProg.style} placeholder="Peso (${weightUnit})" type="number" inputmode="decimal" value="${pesoDisplayValue(ex)}" data-rendered="${pesoDisplayValue(ex)}" data-last-val="${lastPesoKg != null ? lastPesoKg : ""}" ${done?"disabled":""} data-ex="${ex}" data-field="peso" oninput="updateSt(this)"><span class="peso-equiv tnum" id="pe-${id}">${pesoEquivHtml(ex)}</span>${repsGridHtml(ex, total, done)}${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left">${progLeft}</div>${refToggleHtml}</div></div>`;
   return card;
 }
 function renderExercises() {
@@ -4273,7 +4376,7 @@ function updateSt(inp) {
     sState[ex].pesoRaw = inp.value;
     sState[ex].pesoUnidad = weightUnit;
     const eq = document.getElementById("pe-" + safeId(ex));
-    if (eq) eq.textContent = pesoEquivKgText(ex);
+    if (eq) eq.innerHTML = pesoEquivHtml(ex);
     paintProgresion(inp, sState[ex].peso, inp.dataset.lastVal);
   } else if (ex === "DOMINADAS" && f === "lastre") {
     if (!Array.isArray(sState[ex].lastre)) sState[ex].lastre = [];
@@ -6731,6 +6834,8 @@ function wipeAllData() {
     "gt_act_ov", "gt_hist_fix_pending", "gt_cleared_at"
   ].forEach(k => localStorage.removeItem(k));
   clearAllDrafts();
+  // gymtracker_placas NO se borra: es configuración de las máquinas del
+  // gimnasio (qué placa es cada peso), no un dato de entrenamiento.
   _dataCache = null; _fisicoCache = null;
   actOverrides = {};
   sState = {}; sChecks = {}; currentDay = null; exCarouselIndex = 0; openRefPanel = null;
