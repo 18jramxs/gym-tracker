@@ -2343,6 +2343,8 @@ input:focus, select:focus, textarea:focus {
           <div class="m-grp"><label class="m-lbl" for="m-pecho">Pecho (cm)</label><input type="number" inputmode="decimal" class="m-input" id="m-pecho" step="0.1" min="0" max="300"></div>
           <div class="m-grp"><label class="m-lbl" for="m-brazo-relajado">Brazo · Relajado (cm)</label><input type="number" inputmode="decimal" class="m-input" id="m-brazo-relajado" step="0.1" min="0" max="120"></div>
           <div class="m-grp"><label class="m-lbl" for="m-brazo-contraido">Brazo · Contraído (cm)</label><input type="number" inputmode="decimal" class="m-input" id="m-brazo-contraido" step="0.1" min="0" max="120"></div>
+          <div class="m-grp"><label class="m-lbl" for="m-antebrazo">Antebrazo (cm)</label><input type="number" inputmode="decimal" class="m-input" id="m-antebrazo" step="0.1" min="0" max="80"></div>
+          <div class="m-grp"><label class="m-lbl" for="m-muneca">Muñeca (cm)</label><input type="number" inputmode="decimal" class="m-input" id="m-muneca" step="0.1" min="0" max="40"></div>
           <div class="m-grp"><label class="m-lbl" for="m-muslo">Muslo (cm)</label><input type="number" inputmode="decimal" class="m-input" id="m-muslo" step="0.1" min="0" max="150"></div>
           <div class="m-grp"><label class="m-lbl" for="m-cuello">Cuello (cm)</label><input type="number" inputmode="decimal" class="m-input" id="m-cuello" step="0.1" min="0" max="100"></div>
         </div>
@@ -2376,7 +2378,7 @@ input:focus, select:focus, textarea:focus {
       <div class="corpo-slide" style="scroll-snap-align:start;min-width:100%;width:100%;box-sizing:border-box;padding:0 16px 16px;"><div class="chart-lbl">Semana a semana</div><div class="week-chips" id="week-chips"></div><div id="week-detail"></div></div>
       <div class="corpo-slide" style="scroll-snap-align:start;min-width:100%;width:100%;box-sizing:border-box;padding:0 16px 16px;"><div class="chart-lbl">Peso corporal (kg)</div><canvas id="peso-chart" height="160"></canvas></div>
       <div class="corpo-slide" style="scroll-snap-align:start;min-width:100%;width:100%;box-sizing:border-box;padding:0 16px 16px;"><div class="chart-lbl">% Grasa corporal</div><canvas id="bf-chart" height="160"></canvas></div>
-      <div class="corpo-slide" style="scroll-snap-align:start;min-width:100%;width:100%;box-sizing:border-box;padding:0 16px 16px;"><div class="chart-lbl">Medidas corporales (cm)</div><select class="medida-select" id="med-chart-sel" onchange="renderMedidasChart()"><option value="cintura:estrecha">Cintura (estrecha)</option><option value="cintura:ombligo">Cintura (ombligo)</option><option value="cadera">Cadera</option><option value="pecho">Pecho</option><option value="brazo:relajado">Brazo (relajado)</option><option value="brazo:contraido">Brazo (contraído)</option><option value="muslo">Muslo</option></select><canvas id="med-chart" height="160"></canvas></div>
+      <div class="corpo-slide" style="scroll-snap-align:start;min-width:100%;width:100%;box-sizing:border-box;padding:0 16px 16px;"><div class="chart-lbl">Medidas corporales (cm)</div><select class="medida-select" id="med-chart-sel" onchange="renderMedidasChart()"><option value="cintura:estrecha">Cintura (estrecha)</option><option value="cintura:ombligo">Cintura (ombligo)</option><option value="cadera">Cadera</option><option value="pecho">Pecho</option><option value="brazo:relajado">Brazo (relajado)</option><option value="brazo:contraido">Brazo (contraído)</option><option value="antebrazo">Antebrazo</option><option value="muneca">Muñeca</option><option value="muslo">Muslo</option></select><canvas id="med-chart" height="160"></canvas></div>
     </div>
   </div>
 </div>
@@ -2669,11 +2671,11 @@ input:focus, select:focus, textarea:focus {
    ============================================================ */
 
 // ─── VERSIÓN Y BACKUPS ───────────────────────────────────────────
-const APP_VERSION = 17;
+const APP_VERSION = 18;
 // Fecha/hora de la última actualización visible en Ajustes (sin número de
 // versión) — se actualiza a mano con cada cambio, leyendo la hora real
 // (TZ=Europe/Madrid date "+%d %b %Y %H:%M"), nunca a ojo.
-const APP_UPDATED_AT = "15 dic 2026 09:20";
+const APP_UPDATED_AT = "15 dic 2026 11:30";
 
 const IDB_NAME = "gymtracker_backups_db";
 const IDB_STORE = "snapshots";
@@ -2823,7 +2825,7 @@ const DAY_BG    = { lunes:"PUSH PULL", martes:"LEG DAY", miercoles:"EMOM DAY", j
 const DAY_IDX   = { lunes:1, martes:2, miercoles:3, jueves:4, viernes:5, sabado:6 };
 const PIERNA = ["martes","sabado"];
 const SINGLE_REF = ["ABS"];
-const MED_FIELDS = ["cintura","cadera","pecho","brazo","muslo","cuello"];
+const MED_FIELDS = ["cintura","cadera","pecho","brazo","antebrazo","muneca","muslo","cuello"];
 // Cintura y brazo tienen dos variantes cada uno (E1): ambas se muestran a la
 // vez como campos independientes, cada una con su propio histórico dentro de
 // medidas[mk].cintura / .brazo (objeto {variante: valor}, no un número).
