@@ -491,8 +491,8 @@ body::after {
 .dot {
   width: 30px; height: 30px; border-radius: 50%;
   border: 1.5px solid rgba(255,255,255,0.22);
-  background: transparent; cursor: pointer;
-  position: relative; flex-shrink: 0;
+  background: transparent; cursor: default;
+  display: block; position: relative; flex-shrink: 0;
   transition: border-color 0.28s ease, background 0.28s ease, transform 0.2s cubic-bezier(0.16,1,0.3,1), box-shadow 0.28s ease;
   padding: 0;
   isolation: isolate;
@@ -667,6 +667,9 @@ body::after {
 .prog-switch.state-on { background: rgba(255,255,255,0.14); border-color: rgba(255,255,255,0.4); }
 .prog-switch.state-on .switch-thumb { transform: translateX(23px); background: rgba(255,255,255,0.85); box-shadow: 0 0 10px rgba(255,255,255,0.5); }
 .lastre-grid { display: grid; gap: 6px; }
+.reps-grid { margin-top: 2px; }
+.lastre-lbl-row { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-3); margin: 8px 0 2px; }
+.rep-input { font-variant-numeric: tabular-nums; }
 .lastre-serie { display: flex; flex-direction: column; gap: 4px; }
 .lastre-serie-lbl { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text-3); text-align: center; }
 .lastre-serie .ex-input { padding: 8px 4px; text-align: center; }
@@ -2671,11 +2674,11 @@ input:focus, select:focus, textarea:focus {
    ============================================================ */
 
 // ─── VERSIÓN Y BACKUPS ───────────────────────────────────────────
-const APP_VERSION = 18;
+const APP_VERSION = 19;
 // Fecha/hora de la última actualización visible en Ajustes (sin número de
 // versión) — se actualiza a mano con cada cambio, leyendo la hora real
 // (TZ=Europe/Madrid date "+%d %b %Y %H:%M"), nunca a ojo.
-const APP_UPDATED_AT = "15 dic 2026 11:30";
+const APP_UPDATED_AT = "15 dic 2026 12:00";
 
 const IDB_NAME = "gymtracker_backups_db";
 const IDB_STORE = "snapshots";
@@ -3237,6 +3240,49 @@ function calcVol(exArr) {
   return Math.round(v);
 }
 function parseSeries(str) { if (!str) return []; return str.trim().split(/[\s,]+/).reduce((a,p) => { const m = p.match(/^(\d+)x(\d+)$/i); if (m) a.push({ series: parseInt(m[1]), reps: parseInt(m[2]) }); return a; }, []); }
+// ─── REPETICIONES POR SERIE ──────────────────────────────────────
+// Cada serie tiene su propio hueco en la tarjeta: se escribe el número de
+// repeticiones y la serie queda registrada en el acto, sin marcarla aparte.
+// El campo `series` en notación "2x10 1x8" se sigue guardando —generado
+// desde estos huecos— porque de él dependen el histórico, los récords, el
+// contador de volumen y el tonelaje.
+function repsToSeriesStr(arr) {
+  const vals = (arr || []).map(r => parseInt(r)).filter(n => isFinite(n) && n > 0);
+  if (!vals.length) return "";
+  const out = []; let cur = vals[0], n = 1;
+  for (let i = 1; i < vals.length; i++) {
+    if (vals[i] === cur) n++; else { out.push(n + "x" + cur); cur = vals[i]; n = 1; }
+  }
+  out.push(n + "x" + cur);
+  return out.join(" ");
+}
+function seriesStrToReps(str, total) {
+  const out = [];
+  parseSeries(str || "").forEach(g => { for (let i = 0; i < g.series; i++) out.push(String(g.reps)); });
+  while (out.length < total) out.push("");
+  return out;
+}
+// Array de repeticiones del ejercicio, derivándolo de `series` la primera
+// vez (borradores y sesiones guardadas antes de este cambio).
+function repsOf(ex, total) {
+  const st = sState[ex] || (sState[ex] = { peso: "", series: "", done: false });
+  if (!Array.isArray(st.reps)) st.reps = seriesStrToReps(st.series, total);
+  while (st.reps.length < total) st.reps.push("");
+  return st.reps;
+}
+// Series con repeticiones escritas = series hechas.
+function repsDone(ex, total) {
+  return repsOf(ex, total).slice(0, total).filter(v => parseInt(v) > 0).length;
+}
+// Los huecos de una tarjeta, con el número de serie encima de cada uno.
+function repsGridHtml(ex, total, done) {
+  const reps = repsOf(ex, total);
+  let out = "";
+  for (let i = 0; i < total; i++) {
+    out += `<div class="lastre-serie"><span class="lastre-serie-lbl">${i + 1}</span><input class="ex-input rep-input" placeholder="—" type="number" inputmode="numeric" min="0" max="99" value="${reps[i] || ""}" ${done ? "disabled" : ""} data-ex="${ex}" data-field="reps" data-idx="${i}" oninput="updateSt(this)" onchange="repsCommit(this)"></div>`;
+  }
+  return `<div class="lastre-grid reps-grid" style="grid-template-columns:repeat(${total},1fr)">${out}</div>`;
+}
 // Número total de series que describe la notación (p.ej. "2x8 2x6" → 4).
 function seriesCount(str) { return parseSeries(str).reduce((a, p) => a + p.series, 0); }
 // Recorta una notación de series a como máximo `max` series totales (p.ej.
@@ -3672,7 +3718,7 @@ function loadSession() {
   }
 }
 // Lectura compartida de los ".ex-input" de una tarjeta hacia sState — usada
-// tanto por captureInputs() como por tickDot() (que necesita capturar antes
+// tanto por captureInputs() como por completarEjercicio() (que captura antes
 // de marcar un ejercicio como completado). El campo "peso" solo se reescribe
 // si el input difiere de data-rendered (lo que la propia app pintó): si el
 // usuario no ha tocado el campo, leerlo y re-guardarlo como si fuese una
@@ -3689,6 +3735,10 @@ function captureCardInputs(ex, card) {
     } else if (ex === "DOMINADAS" && f === "lastre") {
       if (!Array.isArray(sState[ex].lastre)) sState[ex].lastre = [];
       sState[ex].lastre[parseInt(i.dataset.idx) || 0] = i.value;
+    } else if (f === "reps") {
+      const total = getSeries(currentDay, ex);
+      repsOf(ex, total)[parseInt(i.dataset.idx) || 0] = i.value;
+      sState[ex].series = repsToSeriesStr(sState[ex].reps);
     } else sState[ex][f] = i.value;
   });
 }
@@ -3787,7 +3837,7 @@ function buildNormalExerciseCard(ex) {
   }
   const id = safeId(ex), total = getSeries(currentDay, ex), done = sChecks[ex] >= total || sState[ex].done, checked = sChecks[ex] || 0;
   let dots = "";
-  for (let i = 0; i < total; i++) dots += `<button class="dot ${i<checked?"on":""}" onclick="tickDot('${ex}',${i})"></button>`;
+  for (let i = 0; i < total; i++) dots += `<span class="dot ${i<checked?"on":""}"></span>`;
   const progAria = sState[ex].prog === "up" ? "Progresión: subir peso. Toca para cambiar a mantener." : "Progresión: mantener peso. Toca para cambiar a subir.";
   const progLeft = canProg ? `<span class="prog-lbl">Próxima vez</span><button type="button" class="prog-switch-hit" onclick="toggleProg('${ex}')" aria-label="${progAria}"><span class="prog-switch${sState[ex].prog==="eq"?" state-eq":""}${sState[ex].prog==="up"?" state-up":""}"><span class="switch-thumb"></span></span></button>` : "";
   const equivTxt = pesoEquivKgText(ex);
@@ -3801,7 +3851,7 @@ function buildNormalExerciseCard(ex) {
   card.id = id;
   card.dataset.ex = ex; card.dataset.kind = "normal";
   observeReveal(card);
-  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}${nameBadge}</span><div class="dots-row"><span class="dot-count tnum" id="dc-${id}">${checked}/${total}</span>${dots}</div></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span><button type="button" class="unit-toggle" onclick="toggleWeightUnit()">${weightUnit}</button></div><input class="ex-input${pesoProg.cls}"${pesoProg.style} placeholder="Peso (${weightUnit})" type="number" inputmode="decimal" value="${pesoDisplayValue(ex)}" data-rendered="${pesoDisplayValue(ex)}" data-last-val="${lastPesoKg != null ? lastPesoKg : ""}" ${done?"disabled":""} data-ex="${ex}" data-field="peso" oninput="updateSt(this)"><span class="peso-equiv tnum" id="pe-${id}">${equivTxt}</span><input class="ex-input" placeholder="Series" value="${sState[ex].series}" ${done?"disabled":""} data-ex="${ex}" data-field="series" oninput="updateSt(this)">${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left">${progLeft}</div>${refToggleHtml}</div></div>`;
+  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}${nameBadge}</span><div class="dots-row"><span class="dot-count tnum" id="dc-${id}">${checked}/${total}</span>${dots}</div></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span><button type="button" class="unit-toggle" onclick="toggleWeightUnit()">${weightUnit}</button></div><input class="ex-input${pesoProg.cls}"${pesoProg.style} placeholder="Peso (${weightUnit})" type="number" inputmode="decimal" value="${pesoDisplayValue(ex)}" data-rendered="${pesoDisplayValue(ex)}" data-last-val="${lastPesoKg != null ? lastPesoKg : ""}" ${done?"disabled":""} data-ex="${ex}" data-field="peso" oninput="updateSt(this)"><span class="peso-equiv tnum" id="pe-${id}">${equivTxt}</span>${repsGridHtml(ex, total, done)}${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left">${progLeft}</div>${refToggleHtml}</div></div>`;
   return card;
 }
 function renderExercises() {
@@ -3975,7 +4025,7 @@ function refreshCarouselDepthSwitch() {
   const sw = document.getElementById("carousel-depth-switch");
   if (sw) sw.classList.toggle("state-on", carouselDepthEffect);
 }
-// Al completar la última serie de un ejercicio (ver tickDot) — si no es el
+// Al completar la última serie de un ejercicio — si no es el
 // último, desliza solo al siguiente, que ya está montado (D1: las 13 están
 // siempre en el DOM) — scroll nativo puro, nunca una reconstrucción.
 function advanceExCarousel() {
@@ -4036,7 +4086,7 @@ function buildDominadasNormalCard(ex) {
   if (!Array.isArray(st.lastre)) st.lastre = lastreArr({ lastre: st.lastre }, total);
   while (st.lastre.length < total) st.lastre.push("");
   let dots = "";
-  for (let i = 0; i < total; i++) dots += `<button class="dot ${i<checked?"on":""}" onclick="tickDot('${ex}',${i})"></button>`;
+  for (let i = 0; i < total; i++) dots += `<span class="dot ${i<checked?"on":""}"></span>`;
   const lastLastre = cmpRef ? lastreArr(cmpRef, total) : [];
   let lastreInputs = "";
   for (let i = 0; i < total; i++) {
@@ -4054,7 +4104,7 @@ function buildDominadasNormalCard(ex) {
   card.id = id;
   card.dataset.ex = ex; card.dataset.kind = "normal";
   observeReveal(card);
-  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}</span><div class="dots-row"><span class="dot-count" id="dc-${id}">${checked}/${total}</span>${dots}</div></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span></div><div class="lastre-grid" style="grid-template-columns:repeat(${total},1fr)">${lastreInputs}</div><input class="ex-input" placeholder="Series" value="${st.series||""}" ${done?"disabled":""} data-ex="${ex}" data-field="series" oninput="updateSt(this)">${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left"></div>${refToggleHtml}</div></div>`;
+  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}</span><div class="dots-row"><span class="dot-count" id="dc-${id}">${checked}/${total}</span>${dots}</div></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span></div><div class="lastre-lbl-row">lastre (kg)</div><div class="lastre-grid" style="grid-template-columns:repeat(${total},1fr)">${lastreInputs}</div><div class="lastre-lbl-row">repeticiones</div>${repsGridHtml(ex, total, done)}${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left"></div>${refToggleHtml}</div></div>`;
   return card;
 }
 function buildEMOMCard(ex) {
@@ -4155,55 +4205,63 @@ function animateNumber(el, newVal, opts) {
 function toggleEmomDone(ex) { if (!sState[ex]) return; sState[ex].done = !sState[ex].done; haptic(sState[ex].done ? 14 : 8); renderExercises(); updateProg(); persistDraft(); }
 function toggleTestDone(ex) { if (!sState[ex]) return; sState[ex].done = !sState[ex].done; haptic(sState[ex].done ? 14 : 8); renderExercises(); updateProg(); persistDraft(); }
 
-function tickDot(ex, idx) {
-  const total = getSeries(currentDay, ex), current = sChecks[ex] || 0;
-  haptic(idx === current ? 10 : 8);
-  if (idx === current - 1) sChecks[ex] = current - 1;
-  else if (idx === current) sChecks[ex] = current + 1;
-  else sChecks[ex] = idx + 1;
-  const nc = sChecks[ex], id = safeId(ex), card = document.getElementById(id); if (!card) return;
+// Refresca puntos y contador al escribir en un hueco. No da el ejercicio
+// por terminado: de eso se encarga repsCommit() al salir del campo.
+function refreshRepsUI(ex, total) {
+  const prev = sChecks[ex] || 0, n = repsDone(ex, total);
+  sChecks[ex] = n;
+  const id = safeId(ex), card = document.getElementById(id);
+  if (!card) return;
   card.querySelectorAll(".dot").forEach((d, i) => {
-    d.classList.toggle("on", i < nc);
-    if (i === nc - 1 && nc > current) { d.classList.add("pop"); setTimeout(() => d.classList.remove("pop"), 280); }
+    d.classList.toggle("on", i < n);
+    if (i === n - 1 && n > prev) { d.classList.add("pop"); setTimeout(() => d.classList.remove("pop"), 280); }
   });
-  const dc = document.getElementById("dc-" + id); if (dc) dc.textContent = nc + "/" + total;
-  if (nc >= total) {
-    // Capture peso/series and flip done=true right away — not inside the
-    // setTimeout below — so an immediate "Guardar sesión" (eg. tapping save
-    // right after the last dot) persists done:true instead of racing the
-    // animation delay and saving done:false despite seriesDone===total.
-    captureCardInputs(ex, card);
-    sState[ex].done = true;
-    restStop();
-    haptic([14, 50, 14]); // ejercicio completo: vibración doble, más marcada que el tick normal
-    updateProg();
-    // Récord al completar el ejercicio (su última serie), no al guardar la
-    // sesión — una sola vez por ejercicio y sesión (ver prCheckedExs).
-    if (ex !== "DOMINADAS" && !prCheckedExs.has(ex)) {
-      prCheckedExs.add(ex);
-      const pesoOut = String(sState[ex].peso || "");
-      checkPR({ date: currentDate, exercises: [{ name: ex, peso: pesoOut, series: sState[ex].series || "" }] });
+  const dc = document.getElementById("dc-" + id); if (dc) dc.textContent = n + "/" + total;
+  // Si se borra una serie de un ejercicio ya cerrado, se reabre.
+  if (n < total && card.classList.contains("done")) {
+    sState[ex].done = false; card.classList.remove("done");
+    card.querySelectorAll(".ex-input").forEach(i => i.disabled = false);
+  }
+  persistDraft();
+}
+// Al salir de un hueco: arranca el descanso de esa serie y, si ya están
+// todas, cierra el ejercicio.
+function repsCommit(inp) {
+  const ex = inp.dataset.ex; if (!ex || !currentDay) return;
+  const total = getSeries(currentDay, ex), n = repsDone(ex, total);
+  updateProg();
+  if (n >= total) { if (!sState[ex].done) completarEjercicio(ex, total); return; }
+  if (parseInt(inp.value) > 0 && REST_ENABLED) restStart(ex);
+  haptic(10);
+  persistDraft();
+}
+// Cierra el ejercicio: guarda, comprueba récord, anima la tarjeta y pasa a
+// la siguiente. Antes vivía dentro de tickDot(), cuando las series se
+// marcaban a mano.
+function completarEjercicio(ex, total) {
+  const id = safeId(ex), card = document.getElementById(id); if (!card) return;
+  captureCardInputs(ex, card);
+  sState[ex].done = true;
+  restStop();
+  haptic([14, 50, 14]); // ejercicio completo: vibración doble
+  updateProg();
+  // Récord al completar el ejercicio, una sola vez por sesión (prCheckedExs).
+  if (ex !== "DOMINADAS" && !prCheckedExs.has(ex)) {
+    prCheckedExs.add(ex);
+    checkPR({ date: currentDate, exercises: [{ name: ex, peso: String(sState[ex].peso || ""), series: sState[ex].series || "" }] });
+  }
+  setTimeout(() => {
+    card.classList.add("completing");
+    setTimeout(() => { card.classList.remove("completing"); card.classList.add("done"); card.querySelectorAll(".ex-input").forEach(i => i.disabled = true); }, 580);
+  }, 200);
+  // Avanza solo al siguiente ejercicio: no si es el último, y no si el
+  // usuario ya se ha movido a otra tarjeta en ese medio segundo.
+  if (carouselMode) {
+    const exs = ROUTINE[currentDay] || [];
+    const myIdx = exs.indexOf(ex);
+    if (myIdx >= 0 && myIdx < exs.length - 1) {
+      setTimeout(() => { if (exCarouselIndex === myIdx) advanceExCarousel(); }, 500);
     }
-    setTimeout(() => {
-      card.classList.add("completing");
-      setTimeout(() => { card.classList.remove("completing"); card.classList.add("done"); card.querySelectorAll(".ex-input").forEach(i => i.disabled = true); }, 580);
-    }, 200);
-    // Avanza solo al siguiente ejercicio (C): no si es el último, y no si el
-    // usuario ya se ha movido a otra tarjeta en ese medio segundo.
-    if (carouselMode) {
-      const exs = ROUTINE[currentDay] || [];
-      const myIdx = exs.indexOf(ex);
-      if (myIdx >= 0 && myIdx < exs.length - 1) {
-        setTimeout(() => { if (exCarouselIndex === myIdx) advanceExCarousel(); }, 500);
-      }
-    }
-  } else {
-    if (card.classList.contains("done")) {
-      sState[ex].done = false; card.classList.remove("done");
-      card.querySelectorAll(".ex-input").forEach(i => i.disabled = false);
-    }
-    if (nc > current && REST_ENABLED) restStart(ex);
-    updateProg();
   }
   persistDraft();
 }
@@ -4221,6 +4279,14 @@ function updateSt(inp) {
     if (!Array.isArray(sState[ex].lastre)) sState[ex].lastre = [];
     sState[ex].lastre[parseInt(inp.dataset.idx) || 0] = inp.value;
     paintProgresion(inp, inp.value, inp.dataset.lastVal);
+  } else if (f === "reps") {
+    // Mientras se teclea solo se actualizan el dato y el contador. Dar el
+    // ejercicio por terminado aquí bloquearía el campo al escribir el "1"
+    // de un "10": eso se hace en repsCommit(), al salir del hueco.
+    const total = getSeries(currentDay, ex);
+    repsOf(ex, total)[parseInt(inp.dataset.idx) || 0] = inp.value;
+    sState[ex].series = repsToSeriesStr(sState[ex].reps);
+    refreshRepsUI(ex, total);
   } else sState[ex][f] = inp.value;
   persistDraft();
 }
@@ -4375,7 +4441,7 @@ function sessionHasData() {
 // El guardado real: entra en el histórico desde el primer dato (ver
 // persistDraft), no solo al pulsar un botón — ya no existe GUARDAR SESIÓN.
 // Récord (checkPR) y resumen/celebración se disparan aparte, al completar
-// el ejercicio y al llegar al 100% del día (ver tickDot/updateProg), que es
+// el ejercicio y al llegar al 100% del día (ver completarEjercicio/updateProg), que es
 // cuando de verdad tiene sentido verlos, no cuando se escribe cualquier tecla.
 function saveSession() {
   if (!currentDay || !sessionHasData()) return;
@@ -6759,7 +6825,21 @@ function completeCardQuick(card) {
   haptic([12, 40, 18]);
   if (card.dataset.kind === "emom") { if (sState[ex] && !sState[ex].done) toggleEmomDone(ex); }
   else if (card.dataset.kind === "test") { if (sState[ex] && !sState[ex].done) toggleTestDone(ex); }
-  else { const total = getSeries(currentDay, ex); if ((sChecks[ex] || 0) < total) tickDot(ex, total - 1); }
+  else {
+    // Rellena los huecos que falten repitiendo las repeticiones de la última
+    // serie escrita (o las de la última vez), y cierra el ejercicio.
+    const total = getSeries(currentDay, ex);
+    if ((sChecks[ex] || 0) >= total) { showToast("Ejercicio completado", "ok"); return; }
+    const arr = repsOf(ex, total);
+    const ultimas = arr.slice(0, total).map(v => parseInt(v)).filter(n => n > 0).pop();
+    if (!ultimas) { showToast("Escribe las repeticiones de una serie primero"); return; }
+    for (let i = 0; i < total; i++) if (!(parseInt(arr[i]) > 0)) arr[i] = String(ultimas);
+    sState[ex].series = repsToSeriesStr(arr);
+    const card2 = document.getElementById(safeId(ex));
+    if (card2) card2.querySelectorAll('.rep-input').forEach((inp, i) => { inp.value = arr[i] || ""; });
+    refreshRepsUI(ex, total);
+    completarEjercicio(ex, total);
+  }
   showToast("Ejercicio completado", "ok");
 }
 (function setupLongPressComplete() {
