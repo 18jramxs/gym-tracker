@@ -159,10 +159,21 @@ body::after {
    que la anterior y recortada más arriba. Donde una se apaga la siguiente ya
    está a medio gas, así que el desenfoque baja de 31px a 1px sin un solo
    escalón visible. Con dos capas sí se veía la línea de corte. */
+/* Las capas se estiran 26px por debajo de la cabecera para que al
+   desvanecerse tengan recorrido de sobra; dentro de la propia cabecera el
+   degradado iba demasiado justo y el final se notaba. */
 .header .hblur {
-  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  position: absolute; left: 0; right: 0; top: 0; bottom: -26px;
+  z-index: -1; pointer-events: none;
 }
-.header .hb1 { backdrop-filter: blur(1px);  -webkit-backdrop-filter: blur(1px); }
+/* Incluso la capa más suave necesita su propia máscara: sin ella el
+   desenfoque termina de golpe en el borde de la cabecera y se ve la línea
+   entre la zona desenfocada y la nítida, que era el corte que quedaba. */
+.header .hb1 {
+  backdrop-filter: blur(1.5px); -webkit-backdrop-filter: blur(1.5px);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 70%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 70%, transparent 100%);
+}
 .header .hb2 {
   backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
   mask-image: linear-gradient(to bottom, #000 0%, #000 56%, transparent 92%);
@@ -2089,123 +2100,94 @@ input:focus, select:focus, textarea:focus {
 
 
 /* ══════════════════════════════════════════════════════════════
-   TARJETAS DE EJERCICIO EN CLARO
-   El mismo lenguaje que los botones de día: fondo blanco, texto negro.
-   Va en un bloque aparte, al final, en vez de repartido por las reglas
-   de arriba: así el tema claro se lee de un tirón y se puede quitar
-   entero sin tocar nada más.
+   TEMA DE LA TARJETA DE EJERCICIO
+   Todo el aspecto sale de estas variables: cambiarlas cambia las dos
+   variantes sin tocar una sola regla de abajo.
    ══════════════════════════════════════════════════════════════ */
 :root {
-  --card-light:     #ffffff;
-  --cl-ink:         #0b0b0d;   /* texto principal */
-  --cl-ink-2:       #5c5c63;   /* texto secundario */
-  --cl-ink-3:       #92929a;   /* etiquetas y marcas de agua */
-  --cl-line:        rgba(0,0,0,0.11);
-  --cl-line-soft:   rgba(0,0,0,0.065);
-  --cl-field:       rgba(0,0,0,0.045);
+  --card-bg:    #000000;              /* negro de verdad, no gris */
+  --card-ink:   #ffffff;
+  --card-ink-2: #a9a9b2;
+  --card-ink-3: #7a7a82;
+  --card-line:  rgba(255,255,255,0.13);
+  --card-line-soft: rgba(255,255,255,0.07);
+  --card-field: rgba(255,255,255,0.065);
+  --hdr-bg:     rgba(255,255,255,0.055);   /* barra del título */
+  --hdr-ink:    #ffffff;
+  --hdr-line:   rgba(255,255,255,0.13);
 }
 #ex-carousel-track .ex-slide .ex-card,
 #ex-carousel-track .ex-slide .emom-card,
 .ex-card, .emom-card {
-  background: var(--card-light);
-  border: 1px solid var(--cl-line);
-  box-shadow: 0 10px 28px rgba(0,0,0,0.45);
-  color: var(--cl-ink);
+  background: var(--card-bg);
+  border: 1px solid var(--card-line);
+  box-shadow: 0 10px 30px rgba(0,0,0,0.55);
+  color: var(--card-ink);
 }
-/* —— Cabecera de la tarjeta —— */
-.ex-card .ex-header {
-  background: var(--cl-line-soft);
-  border-bottom: 1px solid var(--cl-line);
+/* —— Barra del título —— */
+.ex-card .ex-header, .emom-card .emom-hdr {
+  background: var(--hdr-bg);
+  border-bottom: 1px solid var(--hdr-line);
 }
-.ex-card .ex-name { color: var(--cl-ink); }
-.ex-card .dot-count { color: var(--cl-ink); }
-.ex-card .dot-count b, .ex-card .dot-count strong { color: var(--cl-ink); }
+.ex-card .ex-name, .ex-card .dot-count,
+.emom-card .emom-ttl, .emom-card .dot-count { color: var(--hdr-ink); }
 /* —— Cuerpo —— */
-.ex-card .ex-lbl, .emom-card .emom-lbl { color: var(--cl-ink-3); }
-.ex-card .peso-equiv { color: var(--cl-ink-2); }
+.ex-card .ex-lbl, .emom-card .emom-lbl, .emom-card .ex-lbl,
 .ex-card .lastre-serie-lbl,
-.ex-card .lastre-lbl-row, .ex-card .lastre-lbl-row * { color: var(--cl-ink-3); }
+.ex-card .lastre-lbl-row, .ex-card .lastre-lbl-row * { color: var(--card-ink-3); }
+.ex-card .peso-equiv, .ex-card .ref-val, .emom-card .ref-val,
+.emom-card .emom-note, .emom-bar-lbl { color: var(--card-ink-2); }
+.ex-card .ref-val.empty, .emom-card .ref-val.empty { color: var(--card-ink-3); }
 .ex-card .ex-input, .emom-card .ex-input, .emom-card input {
-  background: var(--cl-field);
-  border: 1px solid var(--cl-line);
-  color: var(--cl-ink);
+  background: var(--card-field);
+  border: 1px solid var(--card-line);
+  color: var(--card-ink);
 }
-.ex-card .ex-input::placeholder, .emom-card input::placeholder { color: #a8a8b0; }
+.ex-card .ex-input::placeholder, .emom-card input::placeholder { color: var(--card-ink-3); }
 .ex-card .ex-input:focus, .emom-card input:focus {
-  border-color: rgba(0,0,0,0.38);
-  background: #fff;
-  box-shadow: 0 0 0 3px rgba(0,0,0,0.05);
+  border-color: var(--card-ink);
+  box-shadow: 0 0 0 3px rgba(128,128,128,0.18);
 }
 .ex-card .unit-toggle {
-  background: rgba(0,0,0,0.055);
-  border: 1px solid var(--cl-line);
-  color: var(--cl-ink);
+  background: var(--card-field);
+  border: 1px solid var(--card-line);
+  color: var(--card-ink);
 }
-.ex-card .ex-ref-overlay, .ex-card .ref-val {
-  background: transparent; color: var(--cl-ink-2);
-}
-.ex-card .ref-val.empty { color: var(--cl-ink-3); }
-/* —— Pie: switch de progresión y botón de información —— */
-.ex-card .prog-row { border-top: 1px solid var(--cl-line-soft); }
-.ex-card .prog-switch { background: rgba(0,0,0,0.13); border-color: transparent; }
-.ex-card .switch-thumb { background: #1a1a1e; box-shadow: 0 1px 3px rgba(0,0,0,0.3); }
-.ex-card .prog-sign { color: var(--cl-ink-2); }
+.ex-card .ex-ref-overlay { background: transparent; }
+/* —— Pie —— */
+.ex-card .prog-row { border-top: 1px solid var(--card-line-soft); }
+.ex-card .prog-switch { background: rgba(128,128,128,0.3); border-color: transparent; }
+.ex-card .switch-thumb { background: var(--card-ink); }
+.ex-card .prog-sign { color: var(--card-ink-2); }
 .ex-card .ref-toggle {
-  border: 1px solid rgba(0,0,0,0.22);
-  color: var(--cl-ink);
-  background: transparent;
+  border: 1px solid var(--card-line); color: var(--card-ink); background: transparent;
 }
-/* El punto marcado deja de ser un degradado claro (invisible sobre blanco)
-   y pasa a ser tinta maciza, que es lo que se lee de un vistazo. */
-.ex-card .dot { border-color: rgba(0,0,0,0.22); }
-.ex-card .dot.on {
-  background: var(--cl-ink);
-  border-color: var(--cl-ink);
-  box-shadow: none;
-}
+.ex-card .dot { border-color: var(--card-line); }
+.ex-card .dot.on { background: var(--card-ink); border-color: var(--card-ink); box-shadow: none; }
 .ex-card .dot::before { display: none; }
-/* Un ejercicio ya hecho no se apaga con opacity (crearía capa propia bajo
-   el blur de la cabecera, como pasaba con el escudo): se aclara en sitio. */
-.ex-card.done { opacity: 1; background: #ebebe8; }
-.ex-card.done .ex-name { color: var(--cl-ink-2); }
-
-/* —— EMOM: misma ventana, identidad propia en rojo ——
-   Franja roja a la izquierda y los acentos en rojo. Nada más: la idea es
-   que se reconozca de un vistazo sin romper el conjunto. */
-.emom-card { position: relative; }
-.emom-card::before {
-  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px;
-  background: var(--red); z-index: 2;
-}
-.emom-card .emom-hdr {
-  background: var(--cl-line-soft);
-  border-bottom: 1px solid var(--cl-line);
-}
-.emom-card .emom-ttl { color: var(--red); }
-.emom-card .ex-lbl { color: var(--cl-ink-3); }
-.emom-card .ref-val { color: var(--cl-ink-2); }
-.emom-card .ref-val.empty { color: var(--cl-ink-3); }
-.emom-bar-lbl {
-  font-size: 11px; text-transform: uppercase;
-  letter-spacing: 0.5px; font-weight: 700;
-  color: var(--cl-ink-2);
-}
-.emom-card .test-pct { color: var(--red) !important; }
-.emom-card .emom-badge {
-  background: rgba(255,69,58,0.10); color: var(--red);
-  border: 1px solid rgba(255,69,58,0.42);
-}
-.emom-card .emom-note { color: var(--cl-ink-2); }
+/* Un ejercicio hecho no se apaga con opacity: eso le daría capa propia y,
+   bajo el desenfoque de la cabecera, Safari la pinta como un rectángulo
+   macizo — el mismo fallo que tenía el escudo. Se apaga con color. */
+.ex-card.done { opacity: 1; }
+.ex-card.done .ex-header, .emom-card.done .emom-hdr { background: var(--card-field); }
+.ex-card.done .ex-name, .ex-card.done .dot-count,
+.emom-card.done .emom-ttl { color: var(--card-ink-3); }
+/* —— EMOM: una ventana más. Solo cambia lo que lleva dentro. —— */
+.emom-card::before { display: none; }
 .emom-card .emom-total-bar, .emom-card .test-goal-bar {
-  background: var(--cl-field);
-  border: 1px solid var(--cl-line);
-  color: var(--cl-ink);
+  background: var(--card-field);
+  border: 1px solid var(--card-line);
+  color: var(--card-ink);
 }
-.emom-card .emom-total-val { color: var(--red); }
+.emom-card .emom-total-val { color: var(--card-ink); }
+.emom-card .emom-badge {
+  background: var(--card-field); color: var(--card-ink);
+  border: 1px solid var(--card-line);
+}
 .emom-card .emom-action {
-  background: var(--red); color: #fff;
-  box-shadow: 0 8px 20px rgba(255,69,58,0.28);
+  background: var(--card-ink); color: var(--card-bg); box-shadow: none;
 }
+.emom-card .test-pct { color: var(--card-ink) !important; }
 </style>
 </head>
 
@@ -2898,7 +2880,7 @@ input:focus, select:focus, textarea:focus {
    ============================================================ */
 
 // ─── VERSIÓN Y BACKUPS ───────────────────────────────────────────
-const APP_VERSION = 24;
+const APP_VERSION = 25;
 // Fecha/hora de la última actualización visible en Ajustes (sin número de
 // versión) — se actualiza a mano con cada cambio, leyendo la hora real
 // (TZ=Europe/Madrid date "+%d %b %Y %H:%M"), nunca a ojo.
@@ -4446,7 +4428,7 @@ function buildEMOMCard(ex) {
   card.id = id;
   card.dataset.ex = ex; card.dataset.kind = "emom";
   observeReveal(card);
-  card.innerHTML = `<div class="emom-hdr"><span class="ex-name emom-ttl">EMOM</span><span class="emom-badge">DOMINADAS</span></div><div class="emom-body"><div style="margin-bottom:12px">${refHtml}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px"><div><div class="emom-lbl">Reps por minuto</div><input class="ex-input" type="number" inputmode="numeric" value="${st.emomReps||""}" ${st.done?"disabled":""} oninput="updateEmom('${ex}','emomReps',this.value)"></div><div><div class="emom-lbl">Minutos</div><input class="ex-input" type="number" inputmode="numeric" value="${st.emomMins||""}" ${st.done?"disabled":""} oninput="updateEmom('${ex}','emomMins',this.value)"></div></div><div class="emom-total-bar"><span class="emom-bar-lbl">Total reps</span><span class="emom-total-val" id="emom-tot-${id}">${total||"—"}</span></div><button class="emom-action" onclick="toggleEmomDone('${ex}')">${st.done?"Reabrir":"Marcar completado"}</button></div>`;
+  card.innerHTML = `<div class="emom-hdr"><span class="ex-name emom-ttl">EMOM</span><span class="dot-count tnum" id="dc-${id}">${st.done ? "hecho" : ""}</span></div><div class="emom-body"><div style="margin-bottom:12px">${refHtml}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px"><div><div class="emom-lbl">Reps por minuto</div><input class="ex-input" type="number" inputmode="numeric" value="${st.emomReps||""}" oninput="updateEmom('${ex}','emomReps',this.value)" onchange="emomCommit('${ex}')"></div><div><div class="emom-lbl">Minutos</div><input class="ex-input" type="number" inputmode="numeric" value="${st.emomMins||""}" oninput="updateEmom('${ex}','emomMins',this.value)" onchange="emomCommit('${ex}')"></div></div><div class="emom-total-bar"><span class="emom-bar-lbl">Total reps</span><span class="emom-total-val" id="emom-tot-${id}">${total||"—"}</span></div></div>`;
   return card;
 }
 
@@ -4469,7 +4451,7 @@ function buildTestCard(ex) {
   card.id = id;
   card.dataset.ex = ex; card.dataset.kind = "test";
   observeReveal(card);
-  card.innerHTML = `<div class="emom-hdr"><span class="ex-name emom-ttl">TEST</span><span class="emom-badge">DOMINADAS · OBJ. ${DOM_GOAL}</span></div><div class="emom-body"><div style="margin-bottom:12px">${refHtml}</div><div class="emom-lbl" style="margin-bottom:5px">Reps máximas (un tirón)</div><input class="ex-input${testProg.cls}"${testProg.style} type="number" inputmode="numeric" value="${st.testReps||""}" data-last-val="${lastTestReps || ""}" ${st.done?"disabled":""} oninput="updateTest('${ex}',this.value,this)"><div class="test-goal-bar" id="tgb-${id}"><span class="emom-bar-lbl">Objetivo ${DOM_GOAL} reps</span><span class="test-pct" style="color:${pctColor}">${pct?pct+"%":"—"}</span></div><button class="emom-action" onclick="toggleTestDone('${ex}')">${st.done?"Reabrir":"Guardar test"}</button></div>`;
+  card.innerHTML = `<div class="emom-hdr"><span class="ex-name emom-ttl">TEST</span><span class="dot-count tnum" id="dc-${id}">${st.done ? "hecho" : ""}</span></div><div class="emom-body"><div style="margin-bottom:12px">${refHtml}</div><div class="emom-lbl" style="margin-bottom:5px">Reps máximas (un tirón)</div><input class="ex-input${testProg.cls}"${testProg.style} type="number" inputmode="numeric" value="${st.testReps||""}" data-last-val="${lastTestReps || ""}" oninput="updateTest('${ex}',this.value,this)" onchange="testCommit('${ex}')"><div class="test-goal-bar" id="tgb-${id}"><span class="emom-bar-lbl">Objetivo ${DOM_GOAL} reps</span><span class="test-pct" style="color:${pctColor}">${pct?pct+"%":"—"}</span></div></div>`;
   return card;
 }
 
@@ -4525,6 +4507,43 @@ function animateNumber(el, newVal, opts) {
   })(t0);
 }
 
+// El EMOM se cierra solo, igual que un ejercicio normal se cierra al
+// escribir la ultima serie: en cuanto hay reps y minutos, queda hecho. Si
+// se borra uno de los dos, se reabre. Por eso ya no lleva boton.
+// No se re-renderiza la tarjeta — se tocan sus clases en sitio — para no
+// robarle el foco al campo que el usuario acaba de dejar.
+function emomCommit(ex) {
+  const st = sState[ex]; if (!st) return;
+  const r = parseInt(st.emomReps) || 0, m = parseInt(st.emomMins) || 0;
+  const ok = r > 0 && m > 0;
+  if (ok === !!st.done) return;
+  st.done = ok;
+  haptic(ok ? 14 : 8);
+  const id = safeId(ex), card = document.getElementById(id);
+  if (card) card.classList.toggle("done", ok);
+  const dc = document.getElementById("dc-" + id);
+  if (dc) dc.textContent = ok ? "hecho" : "";
+  updateProg(); persistDraft();
+  if (ok) advanceExCarousel();
+}
+// El test se cierra igual que el EMOM: al salir del campo con las reps
+// puestas. Si se borra el dato, se reabre.
+function testCommit(ex) {
+  const st = sState[ex]; if (!st) return;
+  const ok = (parseInt(st.testReps) || 0) > 0;
+  if (ok === !!st.done) return;
+  st.done = ok;
+  haptic(ok ? 14 : 8);
+  const id = safeId(ex), card = document.getElementById(id);
+  if (card) {
+    card.classList.toggle("done", ok);
+    card.querySelectorAll(".ex-input").forEach(i => i.disabled = ok);
+  }
+  const dc = document.getElementById("dc-" + id);
+  if (dc) dc.textContent = ok ? "hecho" : "";
+  updateProg(); persistDraft();
+  if (ok && carouselMode) advanceExCarousel();
+}
 function toggleEmomDone(ex) { if (!sState[ex]) return; sState[ex].done = !sState[ex].done; haptic(sState[ex].done ? 14 : 8); renderExercises(); updateProg(); persistDraft(); }
 function toggleTestDone(ex) { if (!sState[ex]) return; sState[ex].done = !sState[ex].done; haptic(sState[ex].done ? 14 : 8); renderExercises(); updateProg(); persistDraft(); }
 
