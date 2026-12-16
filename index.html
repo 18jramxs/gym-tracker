@@ -624,7 +624,12 @@ body::after {
   font-size: 10px; font-family: var(--font-mono); color: var(--text-3);
   min-height: 12px; line-height: 1;
 }
-.ex-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-3); }
+/* La etiqueta y su valor forman un bloque: el aire va entre bloques, no
+   entre la etiqueta y lo que etiqueta. */
+.ex-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-3); margin-bottom: 8px; }
+/* Salvo cuando comparte fila con el selector de unidad: ahi va centrada
+   con el boton, no encima de nada. */
+.ex-in-hdr .ex-lbl { margin-bottom: 0; }
 /* Campos de "hoy" más altos y con tipografía más grande (D3.1) — es lo que
    se toca con el móvil en la mano, no un formulario de escritorio. 16px de
    font-size también evita que iOS haga zoom automático al enfocar. */
@@ -731,7 +736,7 @@ body::after {
 .prog-switch.state-on .switch-thumb { transform: translateX(23px); background: rgba(255,255,255,0.85); box-shadow: 0 0 10px rgba(255,255,255,0.5); }
 .lastre-grid { display: grid; gap: 6px; }
 .reps-grid { margin-top: 2px; }
-.prog-sign { font-family: var(--font-mono); font-size: 14px; font-weight: 700; color: var(--text-3); min-width: 12px; text-align: center; transition: color 0.25s; }
+.prog-sign { font-family: var(--font-mono); font-size: 14px; font-weight: 700; color: var(--text-3); min-width: 12px; text-align: center; transition: color 0.25s; margin-left: 9px; }
 .prog-switch-hit:has(.state-up) .prog-sign { color: #b6ff2e; }
 .prog-switch-hit:has(.state-eq) .prog-sign { color: #ffd60a; }
 .mv-zona { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 18px 0 2px; padding-bottom: 5px; border-bottom: 1px solid var(--border); }
@@ -2144,7 +2149,14 @@ input:focus, select:focus, textarea:focus {
 .ex-card .lastre-serie-lbl,
 .ex-card .lastre-lbl-row, .ex-card .lastre-lbl-row * { color: var(--card-ink-3); }
 .ex-card .peso-equiv, .ex-card .ref-val, .emom-card .ref-val,
-.emom-card .emom-note, .emom-bar-lbl { color: var(--card-ink-2); }
+.emom-card .emom-note { color: var(--card-ink-2); }
+/* Misma pinta que las demas etiquetas de la tarjeta. Vivia en linea en
+   el HTML; al sacarlo a clase se quedo sin estos valores. */
+.emom-bar-lbl {
+  font-size: 11px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.5px;
+  color: var(--card-ink-3);
+}
 .ex-card .ref-val.empty, .emom-card .ref-val.empty { color: var(--card-ink-3); }
 .ex-card .ex-input, .emom-card .ex-input, .emom-card input {
   background: var(--card-field);
@@ -4191,7 +4203,7 @@ function buildNormalExerciseCard(ex) {
   card.id = id;
   card.dataset.ex = ex; card.dataset.kind = "normal";
   observeReveal(card);
-  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}${nameBadge}</span><span class="dot-count tnum" id="dc-${id}">${checked}/${total}</span><button type="button" class="lock-dot" id="lk-${id}" onclick="toggleLock('${ex}')" aria-label="Bloquear o desbloquear el ejercicio"><span></span></button></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span><button type="button" class="unit-toggle" onclick="toggleWeightUnit()">${weightUnit}</button></div><input class="ex-input${pesoProg.cls}"${pesoProg.style} placeholder="Peso (${weightUnit})" type="number" inputmode="decimal" value="${pesoDisplayValue(ex)}" data-rendered="${pesoDisplayValue(ex)}" data-last-val="${lastPesoKg != null ? lastPesoKg : ""}" ${done?"disabled":""} data-ex="${ex}" data-field="peso" oninput="updateSt(this)"><span class="peso-equiv tnum" id="pe-${id}">${pesoEquivHtml(ex)}</span>${repsGridHtml(ex, total, done)}${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left">${progLeft}</div>${refToggleHtml}</div></div>`;
+  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}${nameBadge}</span><button type="button" class="lock-dot" id="lk-${id}" onclick="toggleLock('${ex}')" aria-label="Bloquear o desbloquear el ejercicio"><span></span></button></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span><button type="button" class="unit-toggle" onclick="toggleWeightUnit()">${weightUnit}</button></div><input class="ex-input${pesoProg.cls}"${pesoProg.style} placeholder="Peso (${weightUnit})" type="number" inputmode="decimal" value="${pesoDisplayValue(ex)}" data-rendered="${pesoDisplayValue(ex)}" data-last-val="${lastPesoKg != null ? lastPesoKg : ""}" ${done?"disabled":""} data-ex="${ex}" data-field="peso" oninput="updateSt(this)"><span class="peso-equiv tnum" id="pe-${id}">${pesoEquivHtml(ex)}</span>${repsGridHtml(ex, total, done)}${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left">${progLeft}</div>${refToggleHtml}</div></div>`;
   return card;
 }
 function renderExercises() {
@@ -4479,7 +4491,7 @@ function buildDominadasNormalCard(ex) {
   card.id = id;
   card.dataset.ex = ex; card.dataset.kind = "normal";
   observeReveal(card);
-  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}</span><span class="dot-count tnum" id="dc-${id}">${checked}/${total}</span><button type="button" class="lock-dot" id="lk-${id}" onclick="toggleLock('${ex}')" aria-label="Bloquear o desbloquear el ejercicio"><span></span></button></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span></div><div class="lastre-lbl-row">lastre (kg)</div><div class="lastre-grid" style="grid-template-columns:repeat(${total},1fr)">${lastreInputs}</div><div class="lastre-lbl-row">repeticiones</div>${repsGridHtml(ex, total, done)}${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left"></div>${refToggleHtml}</div></div>`;
+  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}</span><button type="button" class="lock-dot" id="lk-${id}" onclick="toggleLock('${ex}')" aria-label="Bloquear o desbloquear el ejercicio"><span></span></button></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span></div><div class="lastre-lbl-row">lastre (kg)</div><div class="lastre-grid" style="grid-template-columns:repeat(${total},1fr)">${lastreInputs}</div><div class="lastre-lbl-row">repeticiones</div>${repsGridHtml(ex, total, done)}${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left"></div>${refToggleHtml}</div></div>`;
   return card;
 }
 function buildEMOMCard(ex) {
@@ -4498,7 +4510,7 @@ function buildEMOMCard(ex) {
   card.id = id;
   card.dataset.ex = ex; card.dataset.kind = "emom";
   observeReveal(card);
-  card.innerHTML = `<div class="emom-hdr"><span class="ex-name emom-ttl">EMOM</span><span class="dot-count tnum" id="dc-${id}">${st.done ? "hecho" : ""}</span><button type="button" class="lock-dot" id="lk-${id}" onclick="toggleLock('${ex}')" aria-label="Bloquear o desbloquear el ejercicio"><span></span></button></div><div class="emom-body"><div style="margin-bottom:12px">${refHtml}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px"><div><div class="emom-lbl">Reps por minuto</div><input class="ex-input" type="number" inputmode="numeric" value="${st.emomReps||""}" oninput="updateEmom('${ex}','emomReps',this.value)" onchange="emomCommit('${ex}')"></div><div><div class="emom-lbl">Minutos</div><input class="ex-input" type="number" inputmode="numeric" value="${st.emomMins||""}" oninput="updateEmom('${ex}','emomMins',this.value)" onchange="emomCommit('${ex}')"></div></div><div class="emom-total-bar"><span class="emom-bar-lbl">Total reps</span><span class="emom-total-val" id="emom-tot-${id}">${total||"—"}</span></div></div>`;
+  card.innerHTML = `<div class="emom-hdr"><span class="ex-name emom-ttl">EMOM</span><button type="button" class="lock-dot" id="lk-${id}" onclick="toggleLock('${ex}')" aria-label="Bloquear o desbloquear el ejercicio"><span></span></button></div><div class="emom-body"><div style="margin-bottom:12px">${refHtml}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px"><div><div class="emom-lbl">Reps por minuto</div><input class="ex-input" type="number" inputmode="numeric" value="${st.emomReps||""}" oninput="updateEmom('${ex}','emomReps',this.value)" onchange="emomCommit('${ex}')"></div><div><div class="emom-lbl">Minutos</div><input class="ex-input" type="number" inputmode="numeric" value="${st.emomMins||""}" oninput="updateEmom('${ex}','emomMins',this.value)" onchange="emomCommit('${ex}')"></div></div><div class="emom-total-bar"><span class="emom-bar-lbl">Total reps</span><span class="emom-total-val" id="emom-tot-${id}">${total||"—"}</span></div></div>`;
   return card;
 }
 
@@ -4521,7 +4533,7 @@ function buildTestCard(ex) {
   card.id = id;
   card.dataset.ex = ex; card.dataset.kind = "test";
   observeReveal(card);
-  card.innerHTML = `<div class="emom-hdr"><span class="ex-name emom-ttl">TEST</span><span class="dot-count tnum" id="dc-${id}">${st.done ? "hecho" : ""}</span><button type="button" class="lock-dot" id="lk-${id}" onclick="toggleLock('${ex}')" aria-label="Bloquear o desbloquear el ejercicio"><span></span></button></div><div class="emom-body"><div style="margin-bottom:12px">${refHtml}</div><div class="emom-lbl" style="margin-bottom:5px">Reps máximas (un tirón)</div><input class="ex-input${testProg.cls}"${testProg.style} type="number" inputmode="numeric" value="${st.testReps||""}" data-last-val="${lastTestReps || ""}" oninput="updateTest('${ex}',this.value,this)" onchange="testCommit('${ex}')"><div class="test-goal-bar" id="tgb-${id}"><span class="emom-bar-lbl">Objetivo ${DOM_GOAL} reps</span><span class="test-pct" style="color:${pctColor}">${pct?pct+"%":"—"}</span></div></div>`;
+  card.innerHTML = `<div class="emom-hdr"><span class="ex-name emom-ttl">TEST</span><button type="button" class="lock-dot" id="lk-${id}" onclick="toggleLock('${ex}')" aria-label="Bloquear o desbloquear el ejercicio"><span></span></button></div><div class="emom-body"><div style="margin-bottom:12px">${refHtml}</div><div class="emom-lbl" style="margin-bottom:5px">Reps máximas (un tirón)</div><input class="ex-input${testProg.cls}"${testProg.style} type="number" inputmode="numeric" value="${st.testReps||""}" data-last-val="${lastTestReps || ""}" oninput="updateTest('${ex}',this.value,this)" onchange="testCommit('${ex}')"><div class="test-goal-bar" id="tgb-${id}"><span class="emom-bar-lbl">Objetivo ${DOM_GOAL} reps</span><span class="test-pct" style="color:${pctColor}">${pct?pct+"%":"—"}</span></div></div>`;
   return card;
 }
 
