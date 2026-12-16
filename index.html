@@ -148,21 +148,40 @@ body::after {
    recto, y aquí la cabecera flota sobre el título gigante del día. Con dos
    capas de desenfoque, cada una enmascarada en una franja distinta, el
    efecto se va apagando hacia abajo y no se ve dónde acaba. */
-.header::before, .header::after {
-  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-}
+/* El velo oscuro va solo, sin máscara: el propio degradado se apaga, así que
+   no hay borde donde recortar. */
 .header::before {
-  background: linear-gradient(to bottom, rgba(5,5,7,0.90) 0%, rgba(5,5,7,0.45) 65%, transparent 100%);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 42%, transparent 72%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 42%, transparent 72%);
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(to bottom,
+    rgba(5,5,7,0.94) 0%, rgba(5,5,7,0.78) 38%, rgba(5,5,7,0.40) 68%, rgba(5,5,7,0) 100%);
 }
-.header::after {
-  backdrop-filter: blur(7px);
-  -webkit-backdrop-filter: blur(7px);
-  -webkit-mask-image: linear-gradient(to bottom, transparent 38%, #000 68%, transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 38%, #000 68%, transparent 100%);
+/* El desenfoque se hace en escalera: cinco capas, cada una el doble de fuerte
+   que la anterior y recortada más arriba. Donde una se apaga la siguiente ya
+   está a medio gas, así que el desenfoque baja de 31px a 1px sin un solo
+   escalón visible. Con dos capas sí se veía la línea de corte. */
+.header .hblur {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+}
+.header .hb1 { backdrop-filter: blur(1px);  -webkit-backdrop-filter: blur(1px); }
+.header .hb2 {
+  backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 56%, transparent 92%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 56%, transparent 92%);
+}
+.header .hb3 {
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 38%, transparent 74%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 38%, transparent 74%);
+}
+.header .hb4 {
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 20%, transparent 56%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 20%, transparent 56%);
+}
+.header .hb5 {
+  backdrop-filter: blur(16px) saturate(170%); -webkit-backdrop-filter: blur(16px) saturate(170%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 6%, transparent 38%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 6%, transparent 38%);
 }
 .header h1 {
   font-size: 12.5px; font-weight: 700; letter-spacing: 1.6px;
@@ -2074,6 +2093,7 @@ input:focus, select:focus, textarea:focus {
 
 <!-- ───── HEADER ───── -->
 <div class="header">
+  <div class="hblur hb1"></div><div class="hblur hb2"></div><div class="hblur hb3"></div><div class="hblur hb4"></div><div class="hblur hb5"></div>
   <span class="cnp-badge">CNP</span>
   <h1>GYM TRACKER&nbsp;&nbsp;<span class="accent">jramxs</span><span class="header-stage" id="header-stage" style="display:none"></span></h1>
 </div>
@@ -2752,7 +2772,7 @@ input:focus, select:focus, textarea:focus {
    ============================================================ */
 
 // ─── VERSIÓN Y BACKUPS ───────────────────────────────────────────
-const APP_VERSION = 23;
+const APP_VERSION = 24;
 // Fecha/hora de la última actualización visible en Ajustes (sin número de
 // versión) — se actualiza a mano con cada cambio, leyendo la hora real
 // (TZ=Europe/Madrid date "+%d %b %Y %H:%M"), nunca a ojo.
