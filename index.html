@@ -316,8 +316,12 @@ body::after {
   top: 50%;
   transform: translateY(-50%);
   width: 150px; height: 150px;
-  background: url("escudo.png") center/contain no-repeat;
-  opacity: 0.05;
+  /* La atenuación va DENTRO del png, no en `opacity`. Un elemento con
+     opacity < 1 se compone en su propia capa, y al pasar por debajo del
+     backdrop-filter de la cabecera Safari compone esa capa como un
+     rectángulo macizo en vez de respetar su transparencia: se veía un
+     cuadrado claro desplazándose al hacer scroll. */
+  background: url("escudo-marca.png") center/contain no-repeat;
   pointer-events: none;
 }
 .today-bg-text {
@@ -487,11 +491,14 @@ body::after {
    advanceExCarousel, que también dispara eventos de scroll. Una transición
    CSS encima siempre acababa yendo a destiempo. */
 .ex-slide .ex-card, .ex-slide .emom-card { height: 100%; }
-/* Solo la tarjeta activa del carrusel desenfoca lo que hay detrás (C1.4):
-   las de los lados se ven recortadas al 45% y un blur en movimiento sobre
-   tres tarjetas a la vez es lo que más cuesta de pintar en un iPhone. */
-#ex-carousel-track .ex-slide:not(.ex-slide-active) .ex-card,
-#ex-carousel-track .ex-slide:not(.ex-slide-active) .emom-card {
+/* Ninguna tarjeta del carrusel desenfoca lo que hay detrás, ni la activa.
+   Antes solo lo hacía la activa, y al deslizar la tarjeta cambiaba de
+   fondo translúcido a fondo sólido a mitad del gesto: se veía aclararse y
+   oscurecerse, como si en vez de seleccionarse se estuviera cerrando. Un
+   único fondo opaco para las tres quita el salto y además es lo más barato
+   de pintar en un iPhone, que es lo que más cuesta durante el gesto. */
+#ex-carousel-track .ex-slide .ex-card,
+#ex-carousel-track .ex-slide .emom-card {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   background: var(--bg-card-solid);
@@ -756,7 +763,7 @@ body::after {
   padding: 3px 9px; letter-spacing: 1px;
 }
 .emom-body { padding: 14px; }
-.emom-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-3); margin-bottom: 5px; }
+.emom-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-3); margin-bottom: 9px; }
 .emom-note { font-size: 12px; color: var(--text-2); line-height: 1.4; margin-bottom: 12px; }
 .emom-total-bar {
   background: rgba(255,214,10,0.06);
@@ -2080,6 +2087,125 @@ input:focus, select:focus, textarea:focus {
 /* Muscle-volume bars: faint neon edge on the fill */
 .mv-fill { box-shadow: 0 0 10px -2px rgba(255,255,255,0.4); }
 
+
+/* ══════════════════════════════════════════════════════════════
+   TARJETAS DE EJERCICIO EN CLARO
+   El mismo lenguaje que los botones de día: fondo blanco, texto negro.
+   Va en un bloque aparte, al final, en vez de repartido por las reglas
+   de arriba: así el tema claro se lee de un tirón y se puede quitar
+   entero sin tocar nada más.
+   ══════════════════════════════════════════════════════════════ */
+:root {
+  --card-light:     #ffffff;
+  --cl-ink:         #0b0b0d;   /* texto principal */
+  --cl-ink-2:       #5c5c63;   /* texto secundario */
+  --cl-ink-3:       #92929a;   /* etiquetas y marcas de agua */
+  --cl-line:        rgba(0,0,0,0.11);
+  --cl-line-soft:   rgba(0,0,0,0.065);
+  --cl-field:       rgba(0,0,0,0.045);
+}
+#ex-carousel-track .ex-slide .ex-card,
+#ex-carousel-track .ex-slide .emom-card,
+.ex-card, .emom-card {
+  background: var(--card-light);
+  border: 1px solid var(--cl-line);
+  box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+  color: var(--cl-ink);
+}
+/* —— Cabecera de la tarjeta —— */
+.ex-card .ex-header {
+  background: var(--cl-line-soft);
+  border-bottom: 1px solid var(--cl-line);
+}
+.ex-card .ex-name { color: var(--cl-ink); }
+.ex-card .dot-count { color: var(--cl-ink); }
+.ex-card .dot-count b, .ex-card .dot-count strong { color: var(--cl-ink); }
+/* —— Cuerpo —— */
+.ex-card .ex-lbl, .emom-card .emom-lbl { color: var(--cl-ink-3); }
+.ex-card .peso-equiv { color: var(--cl-ink-2); }
+.ex-card .lastre-serie-lbl,
+.ex-card .lastre-lbl-row, .ex-card .lastre-lbl-row * { color: var(--cl-ink-3); }
+.ex-card .ex-input, .emom-card .ex-input, .emom-card input {
+  background: var(--cl-field);
+  border: 1px solid var(--cl-line);
+  color: var(--cl-ink);
+}
+.ex-card .ex-input::placeholder, .emom-card input::placeholder { color: #a8a8b0; }
+.ex-card .ex-input:focus, .emom-card input:focus {
+  border-color: rgba(0,0,0,0.38);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(0,0,0,0.05);
+}
+.ex-card .unit-toggle {
+  background: rgba(0,0,0,0.055);
+  border: 1px solid var(--cl-line);
+  color: var(--cl-ink);
+}
+.ex-card .ex-ref-overlay, .ex-card .ref-val {
+  background: transparent; color: var(--cl-ink-2);
+}
+.ex-card .ref-val.empty { color: var(--cl-ink-3); }
+/* —— Pie: switch de progresión y botón de información —— */
+.ex-card .prog-row { border-top: 1px solid var(--cl-line-soft); }
+.ex-card .prog-switch { background: rgba(0,0,0,0.13); border-color: transparent; }
+.ex-card .switch-thumb { background: #1a1a1e; box-shadow: 0 1px 3px rgba(0,0,0,0.3); }
+.ex-card .prog-sign { color: var(--cl-ink-2); }
+.ex-card .ref-toggle {
+  border: 1px solid rgba(0,0,0,0.22);
+  color: var(--cl-ink);
+  background: transparent;
+}
+/* El punto marcado deja de ser un degradado claro (invisible sobre blanco)
+   y pasa a ser tinta maciza, que es lo que se lee de un vistazo. */
+.ex-card .dot { border-color: rgba(0,0,0,0.22); }
+.ex-card .dot.on {
+  background: var(--cl-ink);
+  border-color: var(--cl-ink);
+  box-shadow: none;
+}
+.ex-card .dot::before { display: none; }
+/* Un ejercicio ya hecho no se apaga con opacity (crearía capa propia bajo
+   el blur de la cabecera, como pasaba con el escudo): se aclara en sitio. */
+.ex-card.done { opacity: 1; background: #ebebe8; }
+.ex-card.done .ex-name { color: var(--cl-ink-2); }
+
+/* —— EMOM: misma ventana, identidad propia en rojo ——
+   Franja roja a la izquierda y los acentos en rojo. Nada más: la idea es
+   que se reconozca de un vistazo sin romper el conjunto. */
+.emom-card { position: relative; }
+.emom-card::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px;
+  background: var(--red); z-index: 2;
+}
+.emom-card .emom-hdr {
+  background: var(--cl-line-soft);
+  border-bottom: 1px solid var(--cl-line);
+}
+.emom-card .emom-ttl { color: var(--red); }
+.emom-card .ex-lbl { color: var(--cl-ink-3); }
+.emom-card .ref-val { color: var(--cl-ink-2); }
+.emom-card .ref-val.empty { color: var(--cl-ink-3); }
+.emom-bar-lbl {
+  font-size: 11px; text-transform: uppercase;
+  letter-spacing: 0.5px; font-weight: 700;
+  color: var(--cl-ink-2);
+}
+.emom-card .test-pct { color: var(--red) !important; }
+.emom-card .emom-badge {
+  background: rgba(255,69,58,0.10); color: var(--red);
+  border: 1px solid rgba(255,69,58,0.42);
+}
+.emom-card .emom-note { color: var(--cl-ink-2); }
+.emom-card .emom-total-bar, .emom-card .test-goal-bar {
+  background: var(--cl-field);
+  border: 1px solid var(--cl-line);
+  color: var(--cl-ink);
+}
+.emom-card .emom-total-val { color: var(--red); }
+.emom-card .emom-action {
+  background: var(--red); color: #fff;
+  box-shadow: 0 8px 20px rgba(255,69,58,0.28);
+}
 </style>
 </head>
 
@@ -4320,7 +4446,7 @@ function buildEMOMCard(ex) {
   card.id = id;
   card.dataset.ex = ex; card.dataset.kind = "emom";
   observeReveal(card);
-  card.innerHTML = `<div class="emom-hdr"><span class="ex-name" style="color:var(--amber)">EMOM</span><span class="emom-badge">DOMINADAS</span></div><div class="emom-body"><div style="margin-bottom:12px">${refHtml}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px"><div><div class="emom-lbl">Reps por minuto</div><input class="ex-input" type="number" inputmode="numeric" value="${st.emomReps||""}" ${st.done?"disabled":""} oninput="updateEmom('${ex}','emomReps',this.value)"></div><div><div class="emom-lbl">Minutos</div><input class="ex-input" type="number" inputmode="numeric" value="${st.emomMins||""}" ${st.done?"disabled":""} oninput="updateEmom('${ex}','emomMins',this.value)"></div></div><div class="emom-total-bar"><span style="font-size:11px;color:var(--text-2);text-transform:uppercase;letter-spacing:0.5px;font-weight:700">Total reps</span><span class="emom-total-val" id="emom-tot-${id}">${total||"—"}</span></div><button class="emom-action" onclick="toggleEmomDone('${ex}')">${st.done?"Reabrir":"Marcar completado"}</button></div>`;
+  card.innerHTML = `<div class="emom-hdr"><span class="ex-name emom-ttl">EMOM</span><span class="emom-badge">DOMINADAS</span></div><div class="emom-body"><div style="margin-bottom:12px">${refHtml}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px"><div><div class="emom-lbl">Reps por minuto</div><input class="ex-input" type="number" inputmode="numeric" value="${st.emomReps||""}" ${st.done?"disabled":""} oninput="updateEmom('${ex}','emomReps',this.value)"></div><div><div class="emom-lbl">Minutos</div><input class="ex-input" type="number" inputmode="numeric" value="${st.emomMins||""}" ${st.done?"disabled":""} oninput="updateEmom('${ex}','emomMins',this.value)"></div></div><div class="emom-total-bar"><span class="emom-bar-lbl">Total reps</span><span class="emom-total-val" id="emom-tot-${id}">${total||"—"}</span></div><button class="emom-action" onclick="toggleEmomDone('${ex}')">${st.done?"Reabrir":"Marcar completado"}</button></div>`;
   return card;
 }
 
@@ -4343,7 +4469,7 @@ function buildTestCard(ex) {
   card.id = id;
   card.dataset.ex = ex; card.dataset.kind = "test";
   observeReveal(card);
-  card.innerHTML = `<div class="emom-hdr"><span class="ex-name" style="color:var(--amber)">TEST</span><span class="emom-badge">DOMINADAS · OBJ. ${DOM_GOAL}</span></div><div class="emom-body"><div style="margin-bottom:12px">${refHtml}</div><div class="emom-lbl" style="margin-bottom:5px">Reps máximas (un tirón)</div><input class="ex-input${testProg.cls}"${testProg.style} type="number" inputmode="numeric" value="${st.testReps||""}" data-last-val="${lastTestReps || ""}" ${st.done?"disabled":""} oninput="updateTest('${ex}',this.value,this)"><div class="test-goal-bar" id="tgb-${id}"><span style="font-size:11px;color:var(--text-2);text-transform:uppercase;letter-spacing:0.5px;font-weight:700">Objetivo ${DOM_GOAL} reps</span><span class="test-pct" style="color:${pctColor}">${pct?pct+"%":"—"}</span></div><button class="emom-action" onclick="toggleTestDone('${ex}')">${st.done?"Reabrir":"Guardar test"}</button></div>`;
+  card.innerHTML = `<div class="emom-hdr"><span class="ex-name emom-ttl">TEST</span><span class="emom-badge">DOMINADAS · OBJ. ${DOM_GOAL}</span></div><div class="emom-body"><div style="margin-bottom:12px">${refHtml}</div><div class="emom-lbl" style="margin-bottom:5px">Reps máximas (un tirón)</div><input class="ex-input${testProg.cls}"${testProg.style} type="number" inputmode="numeric" value="${st.testReps||""}" data-last-val="${lastTestReps || ""}" ${st.done?"disabled":""} oninput="updateTest('${ex}',this.value,this)"><div class="test-goal-bar" id="tgb-${id}"><span class="emom-bar-lbl">Objetivo ${DOM_GOAL} reps</span><span class="test-pct" style="color:${pctColor}">${pct?pct+"%":"—"}</span></div><button class="emom-action" onclick="toggleTestDone('${ex}')">${st.done?"Reabrir":"Guardar test"}</button></div>`;
   return card;
 }
 
