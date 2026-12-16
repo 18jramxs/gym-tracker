@@ -454,7 +454,15 @@ body::after {
   transition: background 0.25s var(--ease-out-soft, ease), flex-grow 0.3s var(--ease-out-soft, ease), box-shadow 0.25s ease;
 }
 .ex-index-seg.done { background: rgba(255,255,255,0.92); }
-.ex-index-seg.active { flex-grow: 2.4; background: #fff; box-shadow: 0 0 9px 1px rgba(255,255,255,0.6); }
+/* Cada segmento lleva el color del punto de su tarjeta, para poder repasar
+   el día sin recorrer las diez: barra entera en rojo = todo cerrado y
+   guardado; un segmento verde canta el ejercicio que falta por cerrar. */
+.ex-index-seg.open   { background: var(--green); }
+.ex-index-seg.locked { background: var(--red); }
+.ex-index-seg.active { flex-grow: 2.4; box-shadow: 0 0 9px 1px rgba(255,255,255,0.6); }
+.ex-index-seg.active:not(.open):not(.locked) { background: #fff; }
+.ex-index-seg.active.locked { box-shadow: 0 0 9px 1px rgba(255,69,58,0.65); }
+.ex-index-seg.active.open   { box-shadow: 0 0 9px 1px rgba(182,255,46,0.6); }
 .ex-index-bar.day-flash .ex-index-seg { box-shadow: 0 0 10px 2px rgba(255,255,255,0.7); }
 @keyframes dayFlashPulseWhite { 0% { box-shadow: 0 0 9px 1px rgba(255,255,255,0.55); } 35% { box-shadow: 0 0 18px 5px rgba(255,255,255,0.95); } 100% { box-shadow: 0 0 9px 1px rgba(255,255,255,0.55); } }
 .ex-index-bar.day-flash .ex-index-seg.done { animation: dayFlashPulseWhite 0.65s ease; }
@@ -2188,6 +2196,31 @@ input:focus, select:focus, textarea:focus {
   background: var(--card-ink); color: var(--card-bg); box-shadow: none;
 }
 .emom-card .test-pct { color: var(--card-ink) !important; }
+
+/* —— Punto de bloqueo ——
+   Rojo: el ejercicio esta guardado y sus campos no se tocan. Verde: esta
+   abierto y se puede escribir. Se pone rojo solo al cerrarse el ejercicio;
+   tocarlo lo vuelve a abrir. Es el "Reabrir" de antes, pero sin un boton
+   ocupando media tarjeta y visible de un vistazo desde lejos. */
+.lock-dot {
+  -webkit-appearance: none; appearance: none;
+  background: none; border: 0; padding: 0;
+  width: 34px; height: 34px; margin: -8px -6px -8px 2px;
+  flex-shrink: 0; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.lock-dot > span {
+  width: 11px; height: 11px; border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 0 0 rgba(182,255,46,0.5);
+  transition: background 0.3s ease, box-shadow 0.3s ease;
+  display: block;
+}
+.lock-dot.locked > span {
+  background: var(--red);
+  box-shadow: 0 0 10px 1px rgba(255,69,58,0.45);
+}
+.lock-dot:active > span { transform: scale(0.82); }
 </style>
 </head>
 
@@ -4158,7 +4191,7 @@ function buildNormalExerciseCard(ex) {
   card.id = id;
   card.dataset.ex = ex; card.dataset.kind = "normal";
   observeReveal(card);
-  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}${nameBadge}</span><span class="dot-count tnum" id="dc-${id}">${checked}/${total}</span></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span><button type="button" class="unit-toggle" onclick="toggleWeightUnit()">${weightUnit}</button></div><input class="ex-input${pesoProg.cls}"${pesoProg.style} placeholder="Peso (${weightUnit})" type="number" inputmode="decimal" value="${pesoDisplayValue(ex)}" data-rendered="${pesoDisplayValue(ex)}" data-last-val="${lastPesoKg != null ? lastPesoKg : ""}" ${done?"disabled":""} data-ex="${ex}" data-field="peso" oninput="updateSt(this)"><span class="peso-equiv tnum" id="pe-${id}">${pesoEquivHtml(ex)}</span>${repsGridHtml(ex, total, done)}${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left">${progLeft}</div>${refToggleHtml}</div></div>`;
+  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}${nameBadge}</span><span class="dot-count tnum" id="dc-${id}">${checked}/${total}</span><button type="button" class="lock-dot" id="lk-${id}" onclick="toggleLock('${ex}')" aria-label="Bloquear o desbloquear el ejercicio"><span></span></button></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span><button type="button" class="unit-toggle" onclick="toggleWeightUnit()">${weightUnit}</button></div><input class="ex-input${pesoProg.cls}"${pesoProg.style} placeholder="Peso (${weightUnit})" type="number" inputmode="decimal" value="${pesoDisplayValue(ex)}" data-rendered="${pesoDisplayValue(ex)}" data-last-val="${lastPesoKg != null ? lastPesoKg : ""}" ${done?"disabled":""} data-ex="${ex}" data-field="peso" oninput="updateSt(this)"><span class="peso-equiv tnum" id="pe-${id}">${pesoEquivHtml(ex)}</span>${repsGridHtml(ex, total, done)}${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left">${progLeft}</div>${refToggleHtml}</div></div>`;
   return card;
 }
 function renderExercises() {
@@ -4171,7 +4204,44 @@ function renderExercises() {
   list.innerHTML = "";
   revealSeq = 0;
   exercises.forEach(ex => list.appendChild(buildExerciseCard(ex)));
-  updateProg();
+  updateProg(); syncAllLocks();
+}
+
+// ─── PUNTO DE BLOQUEO ────────────────────────────────────────────
+// Un ejercicio cerrado tiene sus campos bloqueados, para no cambiar sin
+// querer un dato ya guardado al rozar la pantalla. El punto de la cabecera
+// dice en qué estado está y es la forma de salir: rojo, cerrado; verde,
+// abierto. Se pone rojo solo al cerrarse el ejercicio. Sin él, quitar los
+// botones de "Reabrir" habría dejado datos imposibles de corregir.
+// `unlocked` es aparte de `done` a propósito: desbloquear para corregir una
+// repetición no debería borrar que el ejercicio está hecho.
+function isLocked(ex) { const st = sState[ex]; return !!(st && st.done && !st.unlocked); }
+function syncLock(ex) {
+  const id = safeId(ex), card = document.getElementById(id); if (!card) return;
+  const lock = isLocked(ex);
+  const dot = document.getElementById("lk-" + id);
+  if (dot) dot.classList.toggle("locked", lock);
+  card.querySelectorAll(".ex-input").forEach(i => { i.disabled = lock; });
+}
+function syncAllLocks() {
+  document.querySelectorAll(".ex-card[data-ex], .emom-card[data-ex]")
+    .forEach(c => syncLock(c.dataset.ex));
+}
+// Desbloquear es una decisión del usuario, así que no se deshace solo: la
+// tarjeta se queda abierta hasta que vuelva a pulsar el punto. Si se
+// recerrara al salir de cada campo, corregir la serie 2 bloquearía la 3.
+// El cierre automático es solo el del ejercicio que se termina.
+function toggleLock(ex) {
+  const st = sState[ex]; if (!st) return;
+  if (isLocked(ex)) {
+    st.unlocked = true;                 // abrir para corregir
+  } else {
+    st.done = true; st.unlocked = false; // cerrar a mano
+  }
+  haptic(st.unlocked ? 8 : 14);
+  const card = document.getElementById(safeId(ex));
+  if (card) card.classList.toggle("done", !!st.done);
+  syncLock(ex); updateProg(); persistDraft();
 }
 
 // ─── CARRUSEL DE EJERCICIOS (C1) ─────────────────────────────────
@@ -4267,7 +4337,7 @@ function renderExCarousel(opts) {
   cacheExSlidePos();
   paintExCarousel();
   if (activeSlide) activeSlide.scrollIntoView({ inline: "center", block: "nearest", behavior: opts.smooth ? "smooth" : "auto" });
-  updateProg();
+  updateProg(); syncAllLocks();
 }
 // El scroll nativo (swipe o un scrollIntoView suave) dispara muchos eventos
 // de scroll seguidos. onExCarouselScroll pinta cada frame en tiempo real
@@ -4409,7 +4479,7 @@ function buildDominadasNormalCard(ex) {
   card.id = id;
   card.dataset.ex = ex; card.dataset.kind = "normal";
   observeReveal(card);
-  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}</span><span class="dot-count tnum" id="dc-${id}">${checked}/${total}</span></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span></div><div class="lastre-lbl-row">lastre (kg)</div><div class="lastre-grid" style="grid-template-columns:repeat(${total},1fr)">${lastreInputs}</div><div class="lastre-lbl-row">repeticiones</div>${repsGridHtml(ex, total, done)}${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left"></div>${refToggleHtml}</div></div>`;
+  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}</span><span class="dot-count tnum" id="dc-${id}">${checked}/${total}</span><button type="button" class="lock-dot" id="lk-${id}" onclick="toggleLock('${ex}')" aria-label="Bloquear o desbloquear el ejercicio"><span></span></button></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span></div><div class="lastre-lbl-row">lastre (kg)</div><div class="lastre-grid" style="grid-template-columns:repeat(${total},1fr)">${lastreInputs}</div><div class="lastre-lbl-row">repeticiones</div>${repsGridHtml(ex, total, done)}${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left"></div>${refToggleHtml}</div></div>`;
   return card;
 }
 function buildEMOMCard(ex) {
@@ -4428,7 +4498,7 @@ function buildEMOMCard(ex) {
   card.id = id;
   card.dataset.ex = ex; card.dataset.kind = "emom";
   observeReveal(card);
-  card.innerHTML = `<div class="emom-hdr"><span class="ex-name emom-ttl">EMOM</span><span class="dot-count tnum" id="dc-${id}">${st.done ? "hecho" : ""}</span></div><div class="emom-body"><div style="margin-bottom:12px">${refHtml}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px"><div><div class="emom-lbl">Reps por minuto</div><input class="ex-input" type="number" inputmode="numeric" value="${st.emomReps||""}" oninput="updateEmom('${ex}','emomReps',this.value)" onchange="emomCommit('${ex}')"></div><div><div class="emom-lbl">Minutos</div><input class="ex-input" type="number" inputmode="numeric" value="${st.emomMins||""}" oninput="updateEmom('${ex}','emomMins',this.value)" onchange="emomCommit('${ex}')"></div></div><div class="emom-total-bar"><span class="emom-bar-lbl">Total reps</span><span class="emom-total-val" id="emom-tot-${id}">${total||"—"}</span></div></div>`;
+  card.innerHTML = `<div class="emom-hdr"><span class="ex-name emom-ttl">EMOM</span><span class="dot-count tnum" id="dc-${id}">${st.done ? "hecho" : ""}</span><button type="button" class="lock-dot" id="lk-${id}" onclick="toggleLock('${ex}')" aria-label="Bloquear o desbloquear el ejercicio"><span></span></button></div><div class="emom-body"><div style="margin-bottom:12px">${refHtml}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px"><div><div class="emom-lbl">Reps por minuto</div><input class="ex-input" type="number" inputmode="numeric" value="${st.emomReps||""}" oninput="updateEmom('${ex}','emomReps',this.value)" onchange="emomCommit('${ex}')"></div><div><div class="emom-lbl">Minutos</div><input class="ex-input" type="number" inputmode="numeric" value="${st.emomMins||""}" oninput="updateEmom('${ex}','emomMins',this.value)" onchange="emomCommit('${ex}')"></div></div><div class="emom-total-bar"><span class="emom-bar-lbl">Total reps</span><span class="emom-total-val" id="emom-tot-${id}">${total||"—"}</span></div></div>`;
   return card;
 }
 
@@ -4451,7 +4521,7 @@ function buildTestCard(ex) {
   card.id = id;
   card.dataset.ex = ex; card.dataset.kind = "test";
   observeReveal(card);
-  card.innerHTML = `<div class="emom-hdr"><span class="ex-name emom-ttl">TEST</span><span class="dot-count tnum" id="dc-${id}">${st.done ? "hecho" : ""}</span></div><div class="emom-body"><div style="margin-bottom:12px">${refHtml}</div><div class="emom-lbl" style="margin-bottom:5px">Reps máximas (un tirón)</div><input class="ex-input${testProg.cls}"${testProg.style} type="number" inputmode="numeric" value="${st.testReps||""}" data-last-val="${lastTestReps || ""}" oninput="updateTest('${ex}',this.value,this)" onchange="testCommit('${ex}')"><div class="test-goal-bar" id="tgb-${id}"><span class="emom-bar-lbl">Objetivo ${DOM_GOAL} reps</span><span class="test-pct" style="color:${pctColor}">${pct?pct+"%":"—"}</span></div></div>`;
+  card.innerHTML = `<div class="emom-hdr"><span class="ex-name emom-ttl">TEST</span><span class="dot-count tnum" id="dc-${id}">${st.done ? "hecho" : ""}</span><button type="button" class="lock-dot" id="lk-${id}" onclick="toggleLock('${ex}')" aria-label="Bloquear o desbloquear el ejercicio"><span></span></button></div><div class="emom-body"><div style="margin-bottom:12px">${refHtml}</div><div class="emom-lbl" style="margin-bottom:5px">Reps máximas (un tirón)</div><input class="ex-input${testProg.cls}"${testProg.style} type="number" inputmode="numeric" value="${st.testReps||""}" data-last-val="${lastTestReps || ""}" oninput="updateTest('${ex}',this.value,this)" onchange="testCommit('${ex}')"><div class="test-goal-bar" id="tgb-${id}"><span class="emom-bar-lbl">Objetivo ${DOM_GOAL} reps</span><span class="test-pct" style="color:${pctColor}">${pct?pct+"%":"—"}</span></div></div>`;
   return card;
 }
 
@@ -4523,6 +4593,7 @@ function emomCommit(ex) {
   if (card) card.classList.toggle("done", ok);
   const dc = document.getElementById("dc-" + id);
   if (dc) dc.textContent = ok ? "hecho" : "";
+  st.unlocked = false; syncLock(ex);
   updateProg(); persistDraft();
   if (ok) advanceExCarousel();
 }
@@ -4541,6 +4612,7 @@ function testCommit(ex) {
   }
   const dc = document.getElementById("dc-" + id);
   if (dc) dc.textContent = ok ? "hecho" : "";
+  st.unlocked = false; syncLock(ex);
   updateProg(); persistDraft();
   if (ok && carouselMode) advanceExCarousel();
 }
@@ -4563,7 +4635,7 @@ function refreshRepsUI(ex, total) {
   // Si se borra una serie de un ejercicio ya cerrado, se reabre.
   if (n < total && card.classList.contains("done")) {
     sState[ex].done = false; card.classList.remove("done");
-    card.querySelectorAll(".ex-input").forEach(i => i.disabled = false);
+    syncLock(ex);
   }
   persistDraft();
 }
@@ -4595,7 +4667,7 @@ function completarEjercicio(ex, total) {
   }
   setTimeout(() => {
     card.classList.add("completing");
-    setTimeout(() => { card.classList.remove("completing"); card.classList.add("done"); card.querySelectorAll(".ex-input").forEach(i => i.disabled = true); }, 580);
+    setTimeout(() => { card.classList.remove("completing"); card.classList.add("done"); sState[ex].unlocked = false; syncLock(ex); updateProg(); }, 580);
   }, 200);
   // Avanza solo al siguiente ejercicio: no si es el último, y no si el
   // usuario ya se ha movido a otra tarjeta en ese medio segundo.
@@ -4728,7 +4800,9 @@ function renderExIndexBar(exs, done) {
   bar.style.display = "flex";
   const activeIdx = carouselMode ? exCarouselIndex : -1;
   track.innerHTML = exs.map((ex, i) => {
-    const cls = "ex-index-seg" + (sState[ex]?.done ? " done" : "") + (i === activeIdx ? " active" : "");
+    const st = sState[ex];
+    const estado = st?.done ? (st.unlocked ? " done open" : " done locked") : "";
+    const cls = "ex-index-seg" + estado + (i === activeIdx ? " active" : "");
     return `<button type="button" class="${cls}" onclick="jumpToExercise(${i})" aria-label="${ex}"></button>`;
   }).join("");
   if (countEl) countEl.textContent = carouselMode ? (exCarouselIndex + 1) + "/" + exs.length : done + "/" + exs.length;
