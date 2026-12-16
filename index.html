@@ -526,8 +526,9 @@ body::after {
 .dot:active { transform: scale(1.18); }
 .dot.pop   { animation: popIn 0.32s cubic-bezier(0.16,1,0.3,1); }
 .dot.pop::before { animation: dotBurst 0.65s ease-out; }
-.dot-count { font-family: var(--font-mono); font-size: 11px; color: var(--text-3); min-width: 26px; text-align: center; font-weight: 500; transition: color 0.3s; }
-.ex-card:has(.dot.on) .dot-count { color: var(--text-2); }
+.dot-count { font-family: var(--font-mono); font-size: 13px; color: var(--text-3); flex-shrink: 0; text-align: right; font-weight: 600; transition: color 0.25s, transform 0.2s; }
+.dot-count.full { color: var(--accent, #fff); }
+.dot-count.pop { transform: scale(1.18); }
 
 @keyframes dotBurst {
   0%   { opacity: 1; transform: scale(0.6); filter: blur(1px); }
@@ -668,6 +669,13 @@ body::after {
 .prog-switch.state-on .switch-thumb { transform: translateX(23px); background: rgba(255,255,255,0.85); box-shadow: 0 0 10px rgba(255,255,255,0.5); }
 .lastre-grid { display: grid; gap: 6px; }
 .reps-grid { margin-top: 2px; }
+.prog-sign { font-family: var(--font-mono); font-size: 14px; font-weight: 700; color: var(--text-3); min-width: 12px; text-align: center; transition: color 0.25s; }
+.prog-switch-hit:has(.state-up) .prog-sign { color: #b6ff2e; }
+.prog-switch-hit:has(.state-eq) .prog-sign { color: #ffd60a; }
+.mv-zona { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 18px 0 2px; padding-bottom: 5px; border-bottom: 1px solid var(--border); }
+.mv-zona:first-child { margin-top: 2px; }
+.mv-zona-nombre { font-family: var(--font-disp); font-size: 15px; letter-spacing: 1px; text-transform: uppercase; color: var(--text); }
+.mv-zona-val { font-family: var(--font-mono); font-size: 13px; font-weight: 700; color: var(--text-3); }
 .placa-add { display: grid; grid-template-columns: 1fr 70px 70px auto; gap: 8px; align-items: center; }
 .placa-add .ex-input { padding: 10px 8px; }
 .placa-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); }
@@ -2712,11 +2720,11 @@ input:focus, select:focus, textarea:focus {
    ============================================================ */
 
 // ─── VERSIÓN Y BACKUPS ───────────────────────────────────────────
-const APP_VERSION = 21;
+const APP_VERSION = 22;
 // Fecha/hora de la última actualización visible en Ajustes (sin número de
 // versión) — se actualiza a mano con cada cambio, leyendo la hora real
 // (TZ=Europe/Madrid date "+%d %b %Y %H:%M"), nunca a ojo.
-const APP_UPDATED_AT = "15 dic 2026 12:35";
+const APP_UPDATED_AT = "16 dic 2026 17:20";
 
 const IDB_NAME = "gymtracker_backups_db";
 const IDB_STORE = "snapshots";
@@ -3531,21 +3539,47 @@ function computeFixedWeekly() {
   });
   return Object.values(map).sort((a, b) => b.series - a.series);
 }
+// Los grupos musculares, repartidos por lo que hacen. Verlos sueltos, uno
+// debajo de otro, no dice nada; agrupados se ve de un vistazo si el empuje y
+// el tirón están equilibrados y cuánto se lleva la pierna.
+const VOL_ZONAS = [
+  { nombre: "Tirón",  grupos: ["Espalda", "Bíceps", "Antebrazo"] },
+  { nombre: "Empuje", grupos: ["Pecho", "Hombro", "Tríceps"] },
+  { nombre: "Pierna", grupos: ["Cuádriceps", "Femoral", "Glúteo", "Gemelo", "Sóleo", "Aductor"] },
+  { nombre: "Core",   grupos: ["Abdomen"] }
+];
 function renderFixedWeekly(el) {
   if (!el) return;
   const groups = computeFixedWeekly();
   if (!groups.length) { el.innerHTML = `<div class="mv-empty">${emptyStateHTML("Sin rutina configurada.")}</div>`; return; }
   const maxS = Math.max(...groups.map(g => g.series));
   const totS = groups.reduce((a, g) => a + g.series, 0);
-  el.innerHTML = groups.map((g, i) => {
+  const porNombre = {}; groups.forEach(g => porNombre[g.group] = g);
+  const fila = (g, i) => {
     const w = (g.series / maxS * 100).toFixed(0), delay = (i * 0.045).toFixed(3) + "s";
     return `<div class="mv-row" style="animation-delay:${delay}">
       <span class="mv-name"><span class="mv-dot" style="background:${g.color}"></span>${g.group}</span>
       <div class="mv-track"><div class="mv-fill" style="width:${w}%;background:${g.color};animation-delay:${delay}"></div></div>
       <span class="mv-val"><b>${g.series}</b><small>series</small></span>
     </div>`;
-  }).join("") +
-  `<div class="mv-foot">${groups.length} grupos · ${totS} series / semana</div>`;
+  };
+  let i = 0, html = "", usados = new Set();
+  VOL_ZONAS.forEach(z => {
+    const gs = z.grupos.map(n => porNombre[n]).filter(Boolean).sort((a, b) => b.series - a.series);
+    if (!gs.length) return;
+    gs.forEach(g => usados.add(g.group));
+    const sub = gs.reduce((a, g) => a + g.series, 0);
+    html += `<div class="mv-zona"><span class="mv-zona-nombre">${z.nombre}</span><span class="mv-zona-val">${sub}</span></div>`;
+    html += gs.map(g => fila(g, i++)).join("");
+  });
+  // Cualquier grupo que no encaje en las zonas de arriba, al final — así un
+  // ejercicio nuevo nunca desaparece de la pantalla sin avisar.
+  const sueltos = groups.filter(g => !usados.has(g.group));
+  if (sueltos.length) {
+    html += `<div class="mv-zona"><span class="mv-zona-nombre">Otros</span><span class="mv-zona-val">${sueltos.reduce((a, g) => a + g.series, 0)}</span></div>`;
+    html += sueltos.map(g => fila(g, i++)).join("");
+  }
+  el.innerHTML = html + `<div class="mv-foot">${groups.length} grupos · ${totS} series / semana</div>`;
 }
 // Último EMOM de dominadas registrado (cualquier día, el más reciente —
 // incluye los antiguos registrados en lunes antes del cambio a miércoles).
@@ -3939,10 +3973,8 @@ function buildNormalExerciseCard(ex) {
     }).join("");
   }
   const id = safeId(ex), total = getSeries(currentDay, ex), done = sChecks[ex] >= total || sState[ex].done, checked = sChecks[ex] || 0;
-  let dots = "";
-  for (let i = 0; i < total; i++) dots += `<span class="dot ${i<checked?"on":""}"></span>`;
   const progAria = sState[ex].prog === "up" ? "Progresión: subir peso. Toca para cambiar a mantener." : "Progresión: mantener peso. Toca para cambiar a subir.";
-  const progLeft = canProg ? `<button type="button" class="prog-switch-hit" onclick="toggleProg('${ex}')" aria-label="${progAria}"><span class="prog-switch${sState[ex].prog==="eq"?" state-eq":""}${sState[ex].prog==="up"?" state-up":""}"><span class="switch-thumb"></span></span></button>` : "";
+  const progLeft = canProg ? `<button type="button" class="prog-switch-hit" onclick="toggleProg('${ex}')" aria-label="${progAria}"><span class="prog-switch${sState[ex].prog==="eq"?" state-eq":""}${sState[ex].prog==="up"?" state-up":""}"><span class="switch-thumb"></span></span><span class="prog-sign${sState[ex].prog?" set":""}" id="ps-${id}">${progSign(sState[ex].prog)}</span></button>` : "";
   const equivTxt = pesoEquivKgText(ex);
   const refOpen = showLastAlways || openRefPanel === ex;
   const refOverlayHtml = `<div class="ex-ref-overlay${refOpen ? " open" : ""}" id="ref-${id}">${refHtml}</div>`;
@@ -3954,7 +3986,7 @@ function buildNormalExerciseCard(ex) {
   card.id = id;
   card.dataset.ex = ex; card.dataset.kind = "normal";
   observeReveal(card);
-  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}${nameBadge}</span><div class="dots-row"><span class="dot-count tnum" id="dc-${id}">${checked}/${total}</span>${dots}</div></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span><button type="button" class="unit-toggle" onclick="toggleWeightUnit()">${weightUnit}</button></div><input class="ex-input${pesoProg.cls}"${pesoProg.style} placeholder="Peso (${weightUnit})" type="number" inputmode="decimal" value="${pesoDisplayValue(ex)}" data-rendered="${pesoDisplayValue(ex)}" data-last-val="${lastPesoKg != null ? lastPesoKg : ""}" ${done?"disabled":""} data-ex="${ex}" data-field="peso" oninput="updateSt(this)"><span class="peso-equiv tnum" id="pe-${id}">${pesoEquivHtml(ex)}</span>${repsGridHtml(ex, total, done)}${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left">${progLeft}</div>${refToggleHtml}</div></div>`;
+  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}${nameBadge}</span><span class="dot-count tnum" id="dc-${id}">${checked}/${total}</span></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span><button type="button" class="unit-toggle" onclick="toggleWeightUnit()">${weightUnit}</button></div><input class="ex-input${pesoProg.cls}"${pesoProg.style} placeholder="Peso (${weightUnit})" type="number" inputmode="decimal" value="${pesoDisplayValue(ex)}" data-rendered="${pesoDisplayValue(ex)}" data-last-val="${lastPesoKg != null ? lastPesoKg : ""}" ${done?"disabled":""} data-ex="${ex}" data-field="peso" oninput="updateSt(this)"><span class="peso-equiv tnum" id="pe-${id}">${pesoEquivHtml(ex)}</span>${repsGridHtml(ex, total, done)}${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left">${progLeft}</div>${refToggleHtml}</div></div>`;
   return card;
 }
 function renderExercises() {
@@ -4188,8 +4220,6 @@ function buildDominadasNormalCard(ex) {
   const id = safeId(ex), total = getSeries(currentDay, ex), done = sChecks[ex] >= total || st.done, checked = sChecks[ex] || 0;
   if (!Array.isArray(st.lastre)) st.lastre = lastreArr({ lastre: st.lastre }, total);
   while (st.lastre.length < total) st.lastre.push("");
-  let dots = "";
-  for (let i = 0; i < total; i++) dots += `<span class="dot ${i<checked?"on":""}"></span>`;
   const lastLastre = cmpRef ? lastreArr(cmpRef, total) : [];
   let lastreInputs = "";
   for (let i = 0; i < total; i++) {
@@ -4207,7 +4237,7 @@ function buildDominadasNormalCard(ex) {
   card.id = id;
   card.dataset.ex = ex; card.dataset.kind = "normal";
   observeReveal(card);
-  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}</span><div class="dots-row"><span class="dot-count" id="dc-${id}">${checked}/${total}</span>${dots}</div></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span></div><div class="lastre-lbl-row">lastre (kg)</div><div class="lastre-grid" style="grid-template-columns:repeat(${total},1fr)">${lastreInputs}</div><div class="lastre-lbl-row">repeticiones</div>${repsGridHtml(ex, total, done)}${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left"></div>${refToggleHtml}</div></div>`;
+  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}</span><span class="dot-count tnum" id="dc-${id}">${checked}/${total}</span></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span></div><div class="lastre-lbl-row">lastre (kg)</div><div class="lastre-grid" style="grid-template-columns:repeat(${total},1fr)">${lastreInputs}</div><div class="lastre-lbl-row">repeticiones</div>${repsGridHtml(ex, total, done)}${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left"></div>${refToggleHtml}</div></div>`;
   return card;
 }
 function buildEMOMCard(ex) {
@@ -4315,11 +4345,12 @@ function refreshRepsUI(ex, total) {
   sChecks[ex] = n;
   const id = safeId(ex), card = document.getElementById(id);
   if (!card) return;
-  card.querySelectorAll(".dot").forEach((d, i) => {
-    d.classList.toggle("on", i < n);
-    if (i === n - 1 && n > prev) { d.classList.add("pop"); setTimeout(() => d.classList.remove("pop"), 280); }
-  });
-  const dc = document.getElementById("dc-" + id); if (dc) dc.textContent = n + "/" + total;
+  const dc = document.getElementById("dc-" + id);
+  if (dc) {
+    dc.textContent = n + "/" + total;
+    dc.classList.toggle("full", n >= total);
+    if (n > prev) { dc.classList.add("pop"); setTimeout(() => dc.classList.remove("pop"), 280); }
+  }
   // Si se borra una serie de un ejercicio ya cerrado, se reabre.
   if (n < total && card.classList.contains("done")) {
     sState[ex].done = false; card.classList.remove("done");
@@ -4393,6 +4424,9 @@ function updateSt(inp) {
   } else sState[ex][f] = inp.value;
   persistDraft();
 }
+// Qué marca el switch de "la próxima vez": subir peso, quedarse igual, o
+// todavía sin decidir. Sin texto al lado el control no se entendía.
+function progSign(p) { return p === "up" ? "↑" : p === "eq" ? "=" : "–"; }
 function toggleProg(ex) {
   if (!sState[ex]) sState[ex] = { peso: "", series: "", done: false, prog: null };
   sState[ex].prog = sState[ex].prog === "eq" ? "up" : "eq";
@@ -4403,6 +4437,8 @@ function toggleProg(ex) {
     const hit = card.querySelector(".prog-switch-hit");
     if (sw) sw.className = "prog-switch" + (sState[ex].prog === "eq" ? " state-eq" : "") + (sState[ex].prog === "up" ? " state-up" : "");
     if (hit) hit.setAttribute("aria-label", sState[ex].prog === "up" ? "Progresión: subir peso. Toca para cambiar a mantener." : "Progresión: mantener peso. Toca para cambiar a subir.");
+    const sign = card.querySelector(".prog-sign");
+    if (sign) { sign.textContent = progSign(sState[ex].prog); sign.classList.toggle("set", !!sState[ex].prog); }
   }
   persistDraft();
 }
