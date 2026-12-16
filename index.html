@@ -135,17 +135,34 @@ body::after {
 
 /* —— Header ——————————————————————————————————— */
 .header {
-  background: linear-gradient(to bottom, rgba(5,5,7,0.92) 0%, rgba(5,5,7,0.6) 80%, transparent 100%);
-  backdrop-filter: var(--glass-strong);
-  -webkit-backdrop-filter: var(--glass-strong);
-  border-bottom: 1px solid var(--border);
-  padding: calc(env(safe-area-inset-top) + 14px) 20px 14px;
+  padding: calc(env(safe-area-inset-top) + 14px) 20px 18px;
+  isolation: isolate;
   display: flex; align-items: center; justify-content: space-between;
   position: sticky; top: 0; z-index: 150;
   /* Capa de composición propia y estable (sección 7): con muchas capas
      nuevas apareciendo/desapareciendo en el contenido (carrusel), Safari
      puede desubicar un position:sticky/fixed que no tenga la suya. */
   transform: translateZ(0);
+}
+/* Cristal progresivo: un solo backdrop-filter termina siempre en un corte
+   recto, y aquí la cabecera flota sobre el título gigante del día. Con dos
+   capas de desenfoque, cada una enmascarada en una franja distinta, el
+   efecto se va apagando hacia abajo y no se ve dónde acaba. */
+.header::before, .header::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+}
+.header::before {
+  background: linear-gradient(to bottom, rgba(5,5,7,0.90) 0%, rgba(5,5,7,0.45) 65%, transparent 100%);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 42%, transparent 72%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 42%, transparent 72%);
+}
+.header::after {
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 38%, #000 68%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 38%, #000 68%, transparent 100%);
 }
 .header h1 {
   font-size: 12.5px; font-weight: 700; letter-spacing: 1.6px;
@@ -3543,10 +3560,9 @@ function computeFixedWeekly() {
 // debajo de otro, no dice nada; agrupados se ve de un vistazo si el empuje y
 // el tirón están equilibrados y cuánto se lleva la pierna.
 const VOL_ZONAS = [
-  { nombre: "Tirón",  grupos: ["Espalda", "Bíceps", "Antebrazo"] },
-  { nombre: "Empuje", grupos: ["Pecho", "Hombro", "Tríceps"] },
-  { nombre: "Pierna", grupos: ["Cuádriceps", "Femoral", "Glúteo", "Gemelo", "Sóleo", "Aductor"] },
-  { nombre: "Core",   grupos: ["Abdomen"] }
+  { nombre: "Torso",  grupos: ["Espalda", "Pecho", "Abdomen"] },
+  { nombre: "Brazo",  grupos: ["Hombro", "Tríceps", "Bíceps", "Antebrazo"] },
+  { nombre: "Pierna", grupos: ["Cuádriceps", "Femoral", "Glúteo", "Gemelo", "Sóleo", "Aductor"] }
 ];
 function renderFixedWeekly(el) {
   if (!el) return;
@@ -3563,22 +3579,20 @@ function renderFixedWeekly(el) {
       <span class="mv-val"><b>${g.series}</b><small>series</small></span>
     </div>`;
   };
-  let i = 0, html = "", usados = new Set();
+  // Los músculos que no se reparten en varios grupos (espalda, pecho, hombro,
+  // abdomen) van sueltos arriba, sin cabecera: ponerles un título para una
+  // sola fila sería ruido. Debajo, los que sí se reparten, con su total.
+  let i = 0, html = "", enZona = new Set();
+  VOL_ZONAS.forEach(z => z.grupos.forEach(n => { if (porNombre[n]) enZona.add(n); }));
+  const sueltos = groups.filter(g => !enZona.has(g.group));
+  html += sueltos.map(g => fila(g, i++)).join("");
   VOL_ZONAS.forEach(z => {
     const gs = z.grupos.map(n => porNombre[n]).filter(Boolean).sort((a, b) => b.series - a.series);
     if (!gs.length) return;
-    gs.forEach(g => usados.add(g.group));
     const sub = gs.reduce((a, g) => a + g.series, 0);
     html += `<div class="mv-zona"><span class="mv-zona-nombre">${z.nombre}</span><span class="mv-zona-val">${sub}</span></div>`;
     html += gs.map(g => fila(g, i++)).join("");
   });
-  // Cualquier grupo que no encaje en las zonas de arriba, al final — así un
-  // ejercicio nuevo nunca desaparece de la pantalla sin avisar.
-  const sueltos = groups.filter(g => !usados.has(g.group));
-  if (sueltos.length) {
-    html += `<div class="mv-zona"><span class="mv-zona-nombre">Otros</span><span class="mv-zona-val">${sueltos.reduce((a, g) => a + g.series, 0)}</span></div>`;
-    html += sueltos.map(g => fila(g, i++)).join("");
-  }
   el.innerHTML = html + `<div class="mv-foot">${groups.length} grupos · ${totS} series / semana</div>`;
 }
 // Último EMOM de dominadas registrado (cualquier día, el más reciente —
