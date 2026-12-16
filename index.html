@@ -1302,31 +1302,25 @@ body::after {
   display: none; position: fixed; inset: 0;
   background: rgba(0,0,0,0.6);
   z-index: 200; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-  align-items: flex-end;
+  align-items: center; justify-content: center; padding: 20px;
   opacity: 0; transition: opacity 0.3s ease;
 }
 .modal-shroud.open, .modal-shroud.closing { display: flex; }
 .modal-shroud.open { opacity: 1; }
 .modal-sheet {
-  width: 100%;
-  background: linear-gradient(165deg, rgba(30,30,37,0.82), rgba(14,14,18,0.92));
-  backdrop-filter: var(--glass-strong);
-  -webkit-backdrop-filter: var(--glass-strong);
-  border: 1px solid var(--border-2);
-  border-bottom: none;
-  border-radius: var(--r-lg) var(--r-lg) 0 0;
-  padding: 22px 20px 44px;
+  width: 100%; max-width: 420px; max-height: calc(100dvh - 40px); overflow-y: auto;
+  background: linear-gradient(165deg, rgba(42,42,52,0.55), rgba(16,16,22,0.68));
+  backdrop-filter: blur(34px) saturate(190%);
+  -webkit-backdrop-filter: blur(34px) saturate(190%);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: var(--r-lg);
+  padding: 24px 20px 22px;
   box-shadow: var(--shadow-card-lg);
-  transform: translateY(100%);
+  transform: scale(0.94);
   transition: transform 0.4s var(--ease-drawer);
 }
-.modal-shroud.open .modal-sheet { transform: translateY(0); }
-.modal-grab {
-  width: 38px; height: 5px;
-  background: rgba(255,255,255,0.18);
-  border-radius: 3px;
-  margin: 0 auto 18px;
-}
+.modal-shroud.open .modal-sheet { transform: scale(1); }
+.modal-grab { display: none; }
 .sheet-field { margin-bottom: 14px; }
 .sheet-label { font-size: 10px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 6px; font-weight: 700; }
 .sheet-input {
@@ -1671,6 +1665,13 @@ button[onclick*="savePeso"], button[onclick*="saveMedidas"], button[onclick*="sa
   transition: transform 0.18s var(--ease-pop), box-shadow 0.28s ease, filter 0.28s ease;
 }
 .cta-save:not(:disabled):hover { filter: brightness(1.05); }
+/* Botón de cierre: "Listo", "Entendido". No guarda nada, así que no lleva el
+   amarillo, que en esta app marca las acciones que cambian datos. */
+.cta-ghost {
+  background: #fff; color: #000;
+  border: none; box-shadow: none;
+}
+.cta-ghost:active { transform: scale(0.985); background: rgba(255,255,255,0.85); }
 .cta-save:active { transform: scale(0.985); box-shadow: 0 3px 10px rgba(41,121,255,0.45), inset 0 1px 0 rgba(255,255,255,0.4); }
 
 /* — Inputs: focus halo — */
@@ -1942,13 +1943,13 @@ input:focus, select:focus, textarea:focus {
   background: rgba(255,255,255,0.05); border-radius: 100px; overflow: hidden;
 }
 .mv-fill {
-  height: 100%; border-radius: 100px;
+  height: 100%; border-radius: 100px; background: rgba(255,255,255,0.82);
   transform-origin: left; animation: barGrow 0.6s var(--ease-spring, cubic-bezier(0.34,1.56,0.64,1)) both;
 }
 @keyframes barGrow { from { transform: scaleX(0.02); } to { transform: scaleX(1); } }
 .mv-val {
   flex-shrink: 0; width: 52px; text-align: right;
-  display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1;
+  display: flex; flex-direction: column; align-items: flex-end; justify-content: center; line-height: 1.1;
 }
 .mv-val b { font-family: var(--font-disp); font-size: 17px; font-weight: 400; color: var(--text); letter-spacing: 0.3px; }
 .mv-val small { font-family: var(--font-mono); font-size: 9.5px; color: var(--text-3); }
@@ -1956,6 +1957,20 @@ input:focus, select:focus, textarea:focus {
   margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--border);
   font-family: var(--font-mono); font-size: 11px; color: var(--text-3); text-align: center;
 }
+.mv-sum {
+  position: relative; margin-bottom: 18px;
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.8px;
+  text-transform: uppercase; color: var(--text-3);
+}
+.mv-sum b { font-size: 13px; font-weight: 700; color: var(--text-2); }
+.mv-sum i { font-style: normal; opacity: 0.5; margin: 0 2px; }
+.mv-foot-big {
+  display: flex; align-items: baseline; justify-content: center; gap: 7px; flex-wrap: wrap;
+  font-family: inherit; font-size: inherit; color: inherit;
+}
+.mv-foot-big b { font-family: var(--font-disp); font-size: 32px; font-weight: 400; color: var(--text); line-height: 1; letter-spacing: 0.5px; }
+.mv-foot-big span { font-size: 12.5px; color: var(--text-2); }
+.mv-foot-big em { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-3); font-style: normal; width: 100%; text-align: center; margin-top: 5px; }
 .mv-empty { text-align: center; padding: 24px 14px; color: var(--text-3); font-size: 13px; }
 .vol-emom-line {
   margin-top: 10px; text-align: center;
@@ -2044,7 +2059,7 @@ input:focus, select:focus, textarea:focus {
   box-shadow: 0 6px 18px rgba(255,255,255,0.14), inset 0 0 0 1px rgba(255,255,255,0.4);
 }
 /* Muscle-volume bars: faint neon edge on the fill */
-.mv-fill { box-shadow: 0 0 8px -1px currentColor; }
+.mv-fill { box-shadow: 0 0 10px -2px rgba(255,255,255,0.4); }
 
 </style>
 </head>
@@ -2538,7 +2553,7 @@ input:focus, select:focus, textarea:focus {
       <button class="f-btn" onclick="addPlaca()">Añadir</button>
     </div>
     <div id="placas-list" style="max-height:48vh;overflow-y:auto;margin:14px 0 18px"></div>
-    <button class="cta-save" onclick="closePlacasModal()" style="width:100%;border:none;border-radius:14px;padding:14px;font-family:var(--font-disp);font-size:17px;letter-spacing:0.8px;cursor:pointer;text-transform:uppercase;">Listo</button>
+    <button class="cta-ghost" onclick="closePlacasModal()" style="width:100%;border:none;border-radius:14px;padding:14px;font-family:var(--font-disp);font-size:17px;letter-spacing:0.8px;cursor:pointer;text-transform:uppercase;">Listo</button>
   </div>
 </div>
 
@@ -2689,7 +2704,7 @@ input:focus, select:focus, textarea:focus {
       <div style="font-size:10px;color:var(--text-3);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:6px;font-weight:700;">Fecha de fin <span style="font-weight:500;text-transform:none;letter-spacing:0">(vacío = activa)</span></div>
       <input type="date" id="etapa-fin-input" onchange="saveEtapaDates()" style="background:var(--bg-input);border:1px solid var(--border);border-radius:12px;color:var(--text);font-size:15px;padding:12px 14px;outline:none;width:100%;font-family:inherit;color-scheme:dark;">
     </div>
-    <button class="cta-save" onclick="closeEtapaModal()" style="width:100%;border:none;border-radius:14px;padding:14px;font-family:var(--font-disp);font-size:17px;letter-spacing:0.8px;cursor:pointer;text-transform:uppercase;">Listo</button>
+    <button class="cta-ghost" onclick="closeEtapaModal()" style="width:100%;border:none;border-radius:14px;padding:14px;font-family:var(--font-disp);font-size:17px;letter-spacing:0.8px;cursor:pointer;text-transform:uppercase;">Listo</button>
   </div>
 </div>
 
@@ -2712,7 +2727,7 @@ input:focus, select:focus, textarea:focus {
         <button class="f-btn" onclick="saveGapDay()">Guardar</button>
       </div>
     </div>
-    <button class="cta-save" onclick="closeGapsModal()" style="width:100%;border:none;border-radius:14px;padding:14px;font-family:var(--font-disp);font-size:17px;letter-spacing:0.8px;cursor:pointer;text-transform:uppercase;margin-top:16px;">Listo</button>
+    <button class="cta-ghost" onclick="closeGapsModal()" style="width:100%;border:none;border-radius:14px;padding:14px;font-family:var(--font-disp);font-size:17px;letter-spacing:0.8px;cursor:pointer;text-transform:uppercase;margin-top:16px;">Listo</button>
   </div>
 </div>
 
@@ -2722,10 +2737,10 @@ input:focus, select:focus, textarea:focus {
     <div class="modal-grab"></div>
     <div class="vol-ghost">PLAN</div>
     <div style="font-family:var(--font-disp);font-size:24px;letter-spacing:0.5px;text-transform:uppercase;position:relative;">Volumen semanal</div>
-    <div style="font-size:12px;color:var(--text-3);margin-bottom:16px;position:relative;">Series fijas por grupo en tu rutina</div>
+    <div class="mv-sum" id="vol-sum"></div>
     <div id="vol-bars" style="position:relative;"></div>
     <div class="vol-emom-line" id="vol-emom-line" style="display:none"></div>
-    <button class="cta-save" onclick="closeVolModal()" style="width:100%;border:none;border-radius:14px;padding:14px;font-family:var(--font-disp);font-size:17px;letter-spacing:0.8px;cursor:pointer;text-transform:uppercase;margin-top:16px;">Listo</button>
+    <button class="cta-ghost" onclick="closeVolModal()" style="width:100%;border:none;border-radius:14px;padding:14px;font-family:var(--font-disp);font-size:17px;letter-spacing:0.8px;cursor:pointer;text-transform:uppercase;margin-top:16px;">Listo</button>
   </div>
 </div>
 
@@ -3510,7 +3525,7 @@ function renderMuscleBars(el, start, end) {
     const w = (g.sets / maxSets * 100).toFixed(0), delay = (i * 0.045).toFixed(3) + "s";
     return `<div class="mv-row" style="animation-delay:${delay}">
       <span class="mv-name"><span class="mv-dot" style="background:${g.color}"></span>${g.group}</span>
-      <div class="mv-track"><div class="mv-fill" style="width:${w}%;background:${g.color};animation-delay:${delay}"></div></div>
+      <div class="mv-track"><div class="mv-fill" style="width:${w}%;animation-delay:${delay}"></div></div>
       <span class="mv-val"><b>${g.sets}</b><small>${g.vol > 0 ? (g.vol / 1000).toFixed(1) + " t" : "p.c."}</small></span>
     </div>`;
   }).join("") +
@@ -3559,10 +3574,22 @@ function computeFixedWeekly() {
 // Los grupos musculares, repartidos por lo que hacen. Verlos sueltos, uno
 // debajo de otro, no dice nada; agrupados se ve de un vistazo si el empuje y
 // el tirón están equilibrados y cuánto se lleva la pierna.
+// El color del punto dice la ZONA: azules torso, violetas brazo, rojos pierna.
+// Dentro de cada familia, el tono va de oscuro a claro según el TAMAÑO del
+// músculo (glúteo mayor es el músculo individual más grande del cuerpo; el
+// cuádriceps es el grupo más grande). Es una lógica fija: no cambia aunque se
+// toquen las series, y así el color nunca repite lo que ya dicen la barra y el
+// número. Las filas siguen ordenadas por volumen, que es lo que se va a leer.
+const VOL_COLORES = {
+  "Espalda": "#1b5fd9", "Pecho": "#4a8ef0", "Abdomen": "#8ebcff",
+  "Hombro": "#7b2fbf", "Tríceps": "#9d4edd", "Bíceps": "#b874f0", "Antebrazo": "#d4a5ff",
+  "Cuádriceps": "#c0392b", "Glúteo": "#e04a3f", "Femoral": "#f2695e",
+  "Gemelo": "#ff8f85", "Sóleo": "#ffb8b0"
+};
 const VOL_ZONAS = [
-  { nombre: "Torso",  grupos: ["Espalda", "Pecho", "Abdomen"] },
-  { nombre: "Brazo",  grupos: ["Hombro", "Tríceps", "Bíceps", "Antebrazo"] },
-  { nombre: "Pierna", grupos: ["Cuádriceps", "Femoral", "Glúteo", "Gemelo", "Sóleo", "Aductor"] }
+  { nombre: "Torso",  color: "#fff", grupos: ["Espalda", "Pecho", "Abdomen"] },
+  { nombre: "Brazo",  color: "#fff", grupos: ["Hombro", "Tríceps", "Bíceps", "Antebrazo"] },
+  { nombre: "Pierna", color: "#fff", grupos: ["Cuádriceps", "Femoral", "Glúteo", "Gemelo", "Sóleo", "Aductor"] }
 ];
 function renderFixedWeekly(el) {
   if (!el) return;
@@ -3571,12 +3598,12 @@ function renderFixedWeekly(el) {
   const maxS = Math.max(...groups.map(g => g.series));
   const totS = groups.reduce((a, g) => a + g.series, 0);
   const porNombre = {}; groups.forEach(g => porNombre[g.group] = g);
-  const fila = (g, i) => {
+  const fila = (g, i, color) => {
     const w = (g.series / maxS * 100).toFixed(0), delay = (i * 0.045).toFixed(3) + "s";
     return `<div class="mv-row" style="animation-delay:${delay}">
-      <span class="mv-name"><span class="mv-dot" style="background:${g.color}"></span>${g.group}</span>
-      <div class="mv-track"><div class="mv-fill" style="width:${w}%;background:${g.color};animation-delay:${delay}"></div></div>
-      <span class="mv-val"><b>${g.series}</b><small>series</small></span>
+      <span class="mv-name"><span class="mv-dot" style="background:${VOL_COLORES[g.group] || color}"></span>${g.group}</span>
+      <div class="mv-track"><div class="mv-fill" style="width:${w}%;animation-delay:${delay}"></div></div>
+      <span class="mv-val"><b>${g.series}</b></span>
     </div>`;
   };
   // Los músculos que no se reparten en varios grupos (espalda, pecho, hombro,
@@ -3585,15 +3612,18 @@ function renderFixedWeekly(el) {
   let i = 0, html = "", enZona = new Set();
   VOL_ZONAS.forEach(z => z.grupos.forEach(n => { if (porNombre[n]) enZona.add(n); }));
   const sueltos = groups.filter(g => !enZona.has(g.group));
-  html += sueltos.map(g => fila(g, i++)).join("");
+  html += sueltos.map(g => fila(g, i++, g.color)).join("");
   VOL_ZONAS.forEach(z => {
     const gs = z.grupos.map(n => porNombre[n]).filter(Boolean).sort((a, b) => b.series - a.series);
     if (!gs.length) return;
     const sub = gs.reduce((a, g) => a + g.series, 0);
     html += `<div class="mv-zona"><span class="mv-zona-nombre">${z.nombre}</span><span class="mv-zona-val">${sub}</span></div>`;
-    html += gs.map(g => fila(g, i++)).join("");
+    html += gs.map(g => fila(g, i++, z.color)).join("");
   });
-  el.innerHTML = html + `<div class="mv-foot">${groups.length} grupos · ${totS} series / semana</div>`;
+  el.innerHTML = html;
+  // El resumen vive arriba, bajo el título: es lo primero que se mira.
+  const sum = document.getElementById("vol-sum");
+  if (sum) sum.innerHTML = `<b>${totS}</b> series <i>·</i> ${groups.length} grupos`;
 }
 // Último EMOM de dominadas registrado (cualquier día, el más reciente —
 // incluye los antiguos registrados en lunes antes del cambio a miércoles).
@@ -6550,7 +6580,7 @@ function renderInforme() {
       const w = (g.series / maxS * 100).toFixed(0), delay = (i * 0.045).toFixed(3) + "s";
       return `<div class="mv-row" style="animation-delay:${delay}">
         <span class="mv-name"><span class="mv-dot" style="background:${g.color}"></span>${g.group}</span>
-        <div class="mv-track"><div class="mv-fill" style="width:${w}%;background:${g.color};animation-delay:${delay}"></div></div>
+        <div class="mv-track"><div class="mv-fill" style="width:${w}%;animation-delay:${delay}"></div></div>
         <span class="mv-val"><b>${g.series}</b><small>series</small></span>
       </div>`;
     }).join("");
