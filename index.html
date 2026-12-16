@@ -456,13 +456,13 @@ body::after {
 .ex-index-seg.done { background: rgba(255,255,255,0.92); }
 /* Cada segmento lleva el color del punto de su tarjeta, para poder repasar
    el día sin recorrer las diez: barra entera en rojo = todo cerrado y
-   guardado; un segmento verde canta el ejercicio que falta por cerrar. */
-.ex-index-seg.open   { background: var(--green); }
+   guardado; un segmento blanco canta el ejercicio que falta por cerrar. */
+.ex-index-seg.open   { background: #fff; }
 .ex-index-seg.locked { background: var(--red); }
 .ex-index-seg.active { flex-grow: 2.4; box-shadow: 0 0 9px 1px rgba(255,255,255,0.6); }
 .ex-index-seg.active:not(.open):not(.locked) { background: #fff; }
 .ex-index-seg.active.locked { box-shadow: 0 0 9px 1px rgba(255,69,58,0.65); }
-.ex-index-seg.active.open   { box-shadow: 0 0 9px 1px rgba(182,255,46,0.6); }
+.ex-index-seg.active.open   { box-shadow: 0 0 9px 1px rgba(255,255,255,0.6); }
 .ex-index-bar.day-flash .ex-index-seg { box-shadow: 0 0 10px 2px rgba(255,255,255,0.7); }
 @keyframes dayFlashPulseWhite { 0% { box-shadow: 0 0 9px 1px rgba(255,255,255,0.55); } 35% { box-shadow: 0 0 18px 5px rgba(255,255,255,0.95); } 100% { box-shadow: 0 0 9px 1px rgba(255,255,255,0.55); } }
 .ex-index-bar.day-flash .ex-index-seg.done { animation: dayFlashPulseWhite 0.65s ease; }
@@ -2211,8 +2211,8 @@ input:focus, select:focus, textarea:focus {
 }
 .lock-dot > span {
   width: 11px; height: 11px; border-radius: 50%;
-  background: var(--green);
-  box-shadow: 0 0 0 0 rgba(182,255,46,0.5);
+  background: #fff;
+  box-shadow: 0 0 0 0 rgba(255,255,255,0.5);
   transition: background 0.3s ease, box-shadow 0.3s ease;
   display: block;
 }
@@ -2913,7 +2913,7 @@ input:focus, select:focus, textarea:focus {
    ============================================================ */
 
 // ─── VERSIÓN Y BACKUPS ───────────────────────────────────────────
-const APP_VERSION = 26;
+const APP_VERSION = 27;
 // Fecha/hora de la última actualización visible en Ajustes (sin número de
 // versión) — se actualiza a mano con cada cambio, leyendo la hora real
 // (TZ=Europe/Madrid date "+%d %b %Y %H:%M"), nunca a ojo.
