@@ -56,9 +56,11 @@
   --text-4:  rgba(255,255,255,0.18);
 
   /* accents */
-  --blue:    #2979ff;
-  --blue2:   #6ea8ff;
-  --blue-bg: rgba(41,121,255,0.13);
+  /* El acento de la app es blanco, no azul. Los colores de los grupos
+     musculares van aparte (VOL_COLORES): ahi el color dice algo. */
+  --blue:    #ffffff;
+  --blue2:   rgba(255,255,255,0.80);
+  --blue-bg: rgba(255,255,255,0.09);
   --green:   #b6ff2e;            /* Volt lime — premium fitness accent */
   --green-bg:rgba(182,255,46,0.12);
   --red:     #ff453a;
@@ -110,7 +112,7 @@ body::before {
   content: "";
   position: fixed; inset: -4%;
   background:
-    radial-gradient(ellipse 100% 60% at 80% -10%, rgba(41,121,255,0.18) 0%, transparent 50%),
+    radial-gradient(ellipse 100% 60% at 80% -10%, rgba(255,255,255,0.108) 0%, transparent 50%),
     radial-gradient(ellipse 80% 50% at 0% 100%, rgba(182,255,46,0.09) 0%, transparent 55%),
     radial-gradient(ellipse 60% 40% at 60% 110%, rgba(255,107,0,0.10) 0%, transparent 60%);
   pointer-events: none; z-index: 0;
@@ -207,7 +209,7 @@ body::after {
 .header h1 .accent {
   font-family: var(--font-mono); font-weight: 500; letter-spacing: 0px; text-transform: none;
   color: var(--blue);
-  background-image: linear-gradient(100deg, var(--blue) 0%, var(--blue) 42%, #cdeeff 50%, var(--blue) 58%, var(--blue) 100%);
+  background-image: linear-gradient(100deg, var(--blue) 0%, var(--blue) 42%, rgba(255,255,255,0.55) 50%, var(--blue) 58%, var(--blue) 100%);
   background-size: 220% 100%;
   background-position: 160% 0;
   -webkit-background-clip: text; background-clip: text;
@@ -580,8 +582,8 @@ body::after {
   border-color: rgba(255,255,255,0.85);
   box-shadow:
     inset 0 1px 0 rgba(255,255,255,0.95),
-    inset 0 -1px 2px rgba(41,121,255,0.22),
-    0 2px 10px rgba(41,121,255,0.20);
+    inset 0 -1px 2px rgba(255,255,255,0.132),
+    0 2px 10px rgba(255,255,255,0.12);
 }
 .dot.on::before {
   opacity: 1; transform: scale(1);
@@ -1702,7 +1704,7 @@ button:not(:disabled):active, .open-informe:active, .day-btn:active, .day-chip:a
 .day-btn.active::before, .day-chip.active::before {
   content: "";
   position: absolute; inset: -50%;
-  background: conic-gradient(from 0deg, transparent 0deg, rgba(41,121,255,0.18) 90deg, transparent 180deg, rgba(120,170,255,0.12) 270deg, transparent 360deg);
+  background: conic-gradient(from 0deg, transparent 0deg, rgba(255,255,255,0.108) 90deg, transparent 180deg, rgba(120,170,255,0.12) 270deg, transparent 360deg);
   pointer-events: none; z-index: -1;
 }
 
@@ -1726,7 +1728,7 @@ button[onclick*="savePeso"], button[onclick*="saveMedidas"], button[onclick*="sa
   border: none; box-shadow: none;
 }
 .cta-ghost:active { transform: scale(0.985); background: rgba(255,255,255,0.85); }
-.cta-save:active { transform: scale(0.985); box-shadow: 0 3px 10px rgba(41,121,255,0.45), inset 0 1px 0 rgba(255,255,255,0.4); }
+.cta-save:active { transform: scale(0.985); box-shadow: 0 3px 10px rgba(255,255,255,0.27), inset 0 1px 0 rgba(255,255,255,0.4); }
 
 /* — Inputs: focus halo — */
 input, select, textarea {
@@ -1734,8 +1736,8 @@ input, select, textarea {
 }
 input:focus, select:focus, textarea:focus {
   outline: none;
-  border-color: rgba(41,121,255,0.55);
-  box-shadow: 0 0 0 3px rgba(41,121,255,0.18), 0 0 12px rgba(41,121,255,0.15);
+  border-color: rgba(255,255,255,0.33);
+  box-shadow: 0 0 0 3px rgba(255,255,255,0.108), 0 0 12px rgba(255,255,255,0.09);
 }
 
 /* — Toast: enrich enter — */
@@ -1757,7 +1759,7 @@ input:focus, select:focus, textarea:focus {
 .fisico-card, .chart-wrap {
   box-shadow:
     var(--shadow-card),
-    0 0 60px -30px rgba(41,121,255,0.20);
+    0 0 60px -30px rgba(255,255,255,0.12);
 }
 
 /* — Etapa badge: rim light — */
@@ -1772,7 +1774,7 @@ input:focus, select:focus, textarea:focus {
   content: "";
   position: absolute; inset: -1px;
   border-radius: var(--r-lg);
-  background: linear-gradient(135deg, rgba(41,121,255,0.25), transparent 35%, transparent 60%, rgba(182,255,46,0.18));
+  background: linear-gradient(135deg, rgba(255,255,255,0.15), transparent 35%, transparent 60%, rgba(182,255,46,0.18));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
           mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor; mask-composite: exclude;
@@ -1821,8 +1823,8 @@ input:focus, select:focus, textarea:focus {
 .gap-row:active { transform: scale(0.98); }
 .gap-row.sel {
   background: var(--blue-bg);
-  border-color: rgba(41,121,255,0.45);
-  box-shadow: 0 0 0 1px rgba(41,121,255,0.25), 0 4px 14px rgba(41,121,255,0.15);
+  border-color: rgba(255,255,255,0.27);
+  box-shadow: 0 0 0 1px rgba(255,255,255,0.15), 0 4px 14px rgba(255,255,255,0.09);
 }
 .gap-dow {
   font-family: var(--font-mono); font-size: 11px; font-weight: 700;
@@ -1860,9 +1862,9 @@ input:focus, select:focus, textarea:focus {
 .week-chip.empty { opacity: 0.4; }
 .week-chip.active {
   background: var(--blue-bg);
-  border-color: rgba(41,121,255,0.5);
+  border-color: rgba(255,255,255,0.3);
   color: #fff;
-  box-shadow: 0 0 0 1px rgba(41,121,255,0.25), 0 4px 14px rgba(41,121,255,0.18);
+  box-shadow: 0 0 0 1px rgba(255,255,255,0.15), 0 4px 14px rgba(255,255,255,0.108);
 }
 .week-head {
   display: flex; align-items: center; justify-content: space-between;
@@ -1875,7 +1877,7 @@ input:focus, select:focus, textarea:focus {
   color: var(--text-3); padding: 3px 9px;
   border: 1px solid var(--border); border-radius: 100px;
 }
-.week-tag.live { color: var(--blue); border-color: rgba(41,121,255,0.4); background: var(--blue-bg); }
+.week-tag.live { color: var(--blue); border-color: rgba(255,255,255,0.35); background: var(--blue-bg); }
 .week-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .week-card {
   background: rgba(255,255,255,0.03);
@@ -2044,7 +2046,7 @@ input:focus, select:focus, textarea:focus {
   position: relative; width: 46px; height: 46px; border-radius: 50%;
   display: grid; place-items: center; flex-shrink: 0;
   background: linear-gradient(140deg, #fff, #cfe0ff 70%, #a9c6ff);
-  box-shadow: inset 0 1px 2px rgba(255,255,255,0.9), inset 0 -2px 4px rgba(41,121,255,0.25), 0 4px 16px rgba(41,121,255,0.22);
+  box-shadow: inset 0 1px 2px rgba(255,255,255,0.9), inset 0 -2px 4px rgba(255,255,255,0.15), 0 4px 16px rgba(255,255,255,0.132);
 }
 .profile-av span {
   font-family: var(--font-disp); font-size: 21px; color: #0a1224;
@@ -2102,7 +2104,7 @@ input:focus, select:focus, textarea:focus {
 .profile-card::before {
   content: ""; position: absolute; inset: 0; border-radius: inherit;
   background:
-    radial-gradient(120px 80px at 18% 0%, rgba(41,121,255,0.16), transparent 70%),
+    radial-gradient(120px 80px at 18% 0%, rgba(255,255,255,0.096), transparent 70%),
     radial-gradient(140px 90px at 95% 100%, rgba(255,214,10,0.10), transparent 70%);
   pointer-events: none; z-index: 0; opacity: 0.85;
 }
@@ -2302,9 +2304,9 @@ input:focus, select:focus, textarea:focus {
 
   <div class="fisico-card" id="dom-extra-card">
     <div class="sec-hdr dom-extra-hdr" onclick="toggleDomExtra()">
-      <div class="sec-icon" style="background:rgba(41,121,255,0.08);border-color:rgba(41,121,255,0.22)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--blue2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6-6 6 6"/><path d="M6 15l6 6 6-6"/><line x1="12" y1="4" x2="12" y2="20"/></svg></div>
-      <div class="dom-extra-title-wrap"><div class="sec-title">Dominadas</div><div class="sec-sub" id="dom-extra-date-lbl">—</div></div>
-      <span class="dom-extra-summary" id="dom-extra-summary">0 reps esta sem</span>
+      <div class="sec-icon" style="background:rgba(255,255,255,0.07);border-color:rgba(255,255,255,0.18)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--blue2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6-6 6 6"/><path d="M6 15l6 6 6-6"/><line x1="12" y1="4" x2="12" y2="20"/></svg></div>
+      <div class="dom-extra-title-wrap"><div class="sec-title">Dominadas</div></div>
+      <span class="dom-extra-summary" id="dom-extra-summary">0</span>
       <button type="button" class="toggle-btn" id="dom-extra-arrow" aria-label="Mostrar dominadas sueltas" onclick="event.stopPropagation(); toggleDomExtra();">›</button>
     </div>
     <div class="sec-body dom-extra-body" id="dom-extra-body">
@@ -2929,7 +2931,7 @@ input:focus, select:focus, textarea:focus {
    ============================================================ */
 
 // ─── VERSIÓN Y BACKUPS ───────────────────────────────────────────
-const APP_VERSION = 28;
+const APP_VERSION = 29;
 // Fecha/hora de la última actualización visible en Ajustes (sin número de
 // versión) — se actualiza a mano con cada cambio, leyendo la hora real
 // (TZ=Europe/Madrid date "+%d %b %Y %H:%M"), nunca a ojo.
@@ -3857,12 +3859,10 @@ function toggleDomExtra() {
   haptic(8);
 }
 function renderDomExtraCard() {
-  const lblEl = document.getElementById("dom-extra-date-lbl");
   const weekEl = document.getElementById("dom-extra-week");
   const summaryEl = document.getElementById("dom-extra-summary");
-  if (!lblEl || !weekEl) return;
+  if (!weekEl) return;
   const ds = domExtraDate();
-  lblEl.textContent = fmtDate(ds) + (ds === todayStr() ? " · hoy" : "");
   const wk = weekKey(ds);
   const wkEnd = new Date(wk + "T12:00:00"); wkEnd.setDate(wkEnd.getDate() + 6);
   const wkEndS = wkEnd.toISOString().split("T")[0];
@@ -3872,7 +3872,7 @@ function renderDomExtraCard() {
   weekEl.innerHTML = `<div class="semana-row"><span class="semana-lbl">Total semana</span><span class="semana-val">${total} reps</span></div>`;
   // Resumen de la fila plegada (sección 5): el total semanal se ve sin
   // tener que abrir la tarjeta.
-  if (summaryEl) summaryEl.textContent = `${total} reps esta sem`;
+  if (summaryEl) summaryEl.textContent = total;
 }
 function getStartDate(p, etapaStart) { const d = new Date(todayStr() + "T12:00:00"); if (p === "semana") d.setDate(d.getDate() - 7); else if (p === "mes") d.setMonth(d.getMonth() - 1); else if (p === "anual") d.setFullYear(d.getFullYear() - 1); else if (p === "etapa" && etapaStart) return etapaStart; else if (p === "todo") return "2000-01-01"; else d.setMonth(d.getMonth() - 1); return d.toISOString().split("T")[0]; }
 
@@ -5492,7 +5492,7 @@ function renderDomEmomChart(emoms) {
   ctx.parentElement.style.display = "";
   const dates = emoms.map(e => e.date);
   domEmomChartInst = new Chart(ctx, { type: "bar", data: { datasets: [
-    { data: toTimePoints(dates, emoms.map(e => e.total)), backgroundColor: "rgba(41,121,255,0.65)", borderRadius: 6, label: "Total reps" },
+    { data: toTimePoints(dates, emoms.map(e => e.total)), backgroundColor: "rgba(255,255,255,0.39)", borderRadius: 6, label: "Total reps" },
     { data: toTimePoints(dates, emoms.map(e => e.mins)),  backgroundColor: "rgba(182,255,46,0.55)", borderRadius: 6, label: "Minutos" }
   ]}, options: { ...chartBase(), plugins: { legend: { display: true, labels: { color: "rgba(255,255,255,0.6)", font: { size: 11, weight: 600 } } }, tooltip: tooltipStyle() } } });
 }
@@ -5507,7 +5507,7 @@ function renderDomWeeklyChart(weekly) {
   const dates = weekly.map(w => w.week);
   const totalGym = weekly.reduce((a, w) => a + w.gym, 0), totalExtra = weekly.reduce((a, w) => a + w.extra, 0);
   domWeeklyChartInst = new Chart(ctx, { type: "bar", data: { datasets: [
-    { data: toTimePoints(dates, weekly.map(w => w.gym)), backgroundColor: "rgba(41,121,255,0.75)", borderRadius: 4, stack: "s", label: "Gym" },
+    { data: toTimePoints(dates, weekly.map(w => w.gym)), backgroundColor: "rgba(255,255,255,0.45)", borderRadius: 4, stack: "s", label: "Gym" },
     { data: toTimePoints(dates, weekly.map(w => w.extra)), backgroundColor: "rgba(182,255,46,0.65)", borderRadius: 4, stack: "s", label: "Cuadro nuevo" }
   ]}, options: { ...base, scales: { x: { ...base.scales.x, stacked: true }, y: { ...base.scales.y, stacked: true } }, plugins: { legend: { display: true, labels: { color: "rgba(255,255,255,0.6)", font: { size: 11, weight: 600 } } }, tooltip: tooltipStyle() } } });
   if (foot) foot.textContent = `Total ${totalGym + totalExtra} reps · Gym ${totalGym} · Cuadro nuevo ${totalExtra}`;
@@ -5522,7 +5522,7 @@ function renderDomVolTestChart(weekly, tests) {
   const volDates = weekly.map(w => w.week), volTotals = weekly.map(w => w.gym + w.extra);
   const testDates = tests.map(t => t.date), testVals = tests.map(t => t.reps);
   domVolTestChartInst = new Chart(ctx, { data: { datasets: [
-    { type: "bar", data: toTimePoints(volDates, volTotals), backgroundColor: "rgba(41,121,255,0.5)", borderRadius: 4, label: "Volumen semanal (reps)", yAxisID: "y" },
+    { type: "bar", data: toTimePoints(volDates, volTotals), backgroundColor: "rgba(255,255,255,0.3)", borderRadius: 4, label: "Volumen semanal (reps)", yAxisID: "y" },
     { type: "line", data: toTimePoints(testDates, testVals), borderColor: "#ffd60a", backgroundColor: "rgba(255,214,10,0.12)", borderWidth: 2.5, pointBackgroundColor: "#ffd60a", pointRadius: 5, tension: 0.3, fill: false, label: "Test (reps)", yAxisID: "y1" }
   ]}, options: { ...base, scales: { x: base.scales.x, y: { ...base.scales.y, position: "left" }, y1: { ...base.scales.y, position: "right", grid: { display: false } } }, plugins: { legend: { display: true, labels: { color: "rgba(255,255,255,0.6)", font: { size: 11, weight: 600 } } }, tooltip: tooltipStyle() } } });
 }
