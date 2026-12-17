@@ -682,45 +682,80 @@ body::after {
    ninguna del mismo día — se enseña igual para no dejar al usuario sin
    referencia, pero marcada para que no se lea como comparable. */
 .ref-otro-dia { font-size: 10px; color: var(--text-3); margin-top: -2px; }
-/* Selector de compañero: ocupa el mismo rectángulo que el panel de "última
-   vez" (.ex-ref-overlay), así que no añade altura a la tarjeta ni abre un
-   diálogo sobre toda la pantalla. */
-.ex-pair-overlay {
-  position: absolute; inset: 0;
-  display: flex; flex-direction: column; gap: 6px;
-  padding: 12px 12px 10px;
-  border-radius: var(--r-xs);
-  background: var(--bg-card-solid);
-  z-index: 4;
-  animation: pairIn 0.22s cubic-bezier(0.22,1,0.36,1);
+/* Selector de compañero: hoja que sube desde abajo. Dentro de la tarjeta
+   era demasiado pequeña para elegir varios y la lista no se podía
+   desplazar. El fondo va en gris neutro con cristal, NO en
+   --bg-card-solid (#15151b lleva 6 puntos más de azul que de rojo y sobre
+   el fondo de la app se lee azulado). */
+.pair-bg {
+  position: fixed; inset: 0; z-index: 900;
+  background: rgba(0,0,0,0.55);
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.32s ease;
 }
-@keyframes pairIn { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: none; } }
-.pair-hdr {
-  display: flex; align-items: center; justify-content: space-between;
-  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
-  color: var(--text-3); flex-shrink: 0;
+.pair-bg.open { opacity: 1; pointer-events: auto; }
+.pair-sheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 901;
+  max-height: 76vh; display: flex; flex-direction: column;
+  background: rgba(11,11,11,0.86);
+  backdrop-filter: blur(40px) saturate(125%);
+  -webkit-backdrop-filter: blur(40px) saturate(125%);
+  border-top: 1px solid rgba(255,255,255,0.14);
+  border-radius: 24px 24px 0 0;
+  padding: 9px max(16px, env(safe-area-inset-left, 0px)) calc(16px + env(safe-area-inset-bottom, 0px));
+  transform: translateY(101%);
+  transition: transform 0.42s cubic-bezier(0.32,0.72,0.24,1);
+  box-shadow: 0 -18px 50px rgba(0,0,0,0.6);
 }
-.pair-x {
-  background: none; border: none; color: var(--text-3);
-  font-size: 18px; line-height: 1; padding: 0 2px; cursor: pointer; font-family: inherit;
+.pair-sheet.open { transform: translateY(0); }
+.pair-grab { width: 38px; height: 4px; border-radius: 4px; background: rgba(255,255,255,0.2); margin: 0 auto 14px; flex-shrink: 0; }
+.pair-title { font-family: var(--font-disp); font-size: 19px; letter-spacing: 0.5px; color: var(--text); flex-shrink: 0; }
+.pair-sub {
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px;
+  color: var(--text-3); margin: 4px 0 13px; flex-shrink: 0; line-height: 1.4;
 }
-.pair-list { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; min-height: 0; }
+.pair-list {
+  display: flex; flex-direction: column; gap: 7px;
+  overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  min-height: 0; padding-bottom: 2px;
+}
 .pair-opt {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  background: rgba(255,255,255,0.055); border: 1px solid var(--border);
-  border-radius: var(--r-xs); color: var(--text);
-  font-family: var(--font-disp); font-size: 13px; letter-spacing: 0.3px;
-  padding: 9px 11px; cursor: pointer; text-align: left; flex-shrink: 0;
-  transition: background 0.16s ease, transform 0.12s ease;
+  display: flex; align-items: center; gap: 11px;
+  background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+  border-radius: 13px; color: var(--text);
+  font-family: var(--font-disp); font-size: 14px; letter-spacing: 0.3px;
+  padding: 13px 14px; cursor: pointer; text-align: left; flex-shrink: 0;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.14s cubic-bezier(0.32,0.72,0.24,1);
 }
-.pair-opt:active { transform: scale(0.98); background: rgba(255,255,255,0.1); }
-.pair-n { font-family: var(--font-mono); font-size: 11px; color: var(--text-3); display: flex; align-items: center; gap: 6px; }
+.pair-opt:active { transform: scale(0.975); }
+.pair-opt.sel { background: rgba(255,255,255,0.16); border-color: rgba(255,255,255,0.55); }
+/* La marca: el aro se rellena y el palito se dibuja de izquierda a derecha. */
+.pair-mark {
+  width: 21px; height: 21px; border-radius: 50%; flex-shrink: 0;
+  border: 1.8px solid rgba(255,255,255,0.3);
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.24s cubic-bezier(0.32,0.72,0.24,1), border-color 0.24s ease, transform 0.3s cubic-bezier(0.34,1.4,0.64,1);
+}
+.pair-opt.sel .pair-mark { background: #fff; border-color: #fff; transform: scale(1.12); }
+.pair-mark svg { width: 12px; height: 12px; color: #000; }
+.pair-mark svg path { stroke-dasharray: 26; stroke-dashoffset: 26; transition: stroke-dashoffset 0.3s ease 0.07s; }
+.pair-opt.sel .pair-mark svg path { stroke-dashoffset: 0; }
+.pair-nm { flex: 1; min-width: 0; }
+.pair-n { font-family: var(--font-mono); font-size: 11px; color: var(--text-3); display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
 .pair-warn {
   font-family: var(--font-mono); font-size: 9px; font-weight: 700;
   text-transform: uppercase; letter-spacing: 0.4px;
   color: var(--amber); background: var(--amber-bg);
-  border-radius: 3px; padding: 1px 4px;
+  border-radius: 3px; padding: 1px 5px;
 }
+.pair-done {
+  margin-top: 13px; flex-shrink: 0;
+  background: #fff; color: #000; border: none; border-radius: 13px;
+  font-family: var(--font-disp); font-size: 15px; letter-spacing: 0.5px;
+  padding: 14px; width: 100%; cursor: pointer;
+  transition: transform 0.14s ease;
+}
+.pair-done:active { transform: scale(0.98); }
 /* Con quién alterna, al pie del panel de referencia. */
 .ref-bloque {
   font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
@@ -3016,6 +3051,11 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
 <div class="toast" id="toast"></div>
 
 
+<!-- ───── HOJA DE EMPAREJAR ───── -->
+<div class="pair-bg" id="pair-bg" onclick="cerrarPairPanel()"></div>
+<div class="pair-sheet" id="pair-sheet"></div>
+
+
 <!-- ───── PR CELEBRATION ───── -->
 <div class="pr-shroud" id="pr-shroud" onclick="closePR()">
   <div class="pr-card" onclick="event.stopPropagation()">
@@ -3345,35 +3385,97 @@ function descansoDe(day, ex) {
   return DESCANSO_SUELTO[ex] !== undefined ? DESCANSO_SUELTO[ex] : DESCANSO_SUELTO_DEF;
 }
 function companerosDe(day, ex) { const b = bloqueDe(day, ex); return b ? b.filter(x => x !== ex) : []; }
-// Con quién se puede emparejar un ejercicio suelto: cualquier otro suelto del
-// día que cumpla la regla de Jose — la diferencia de series no pasa de 1 —
-// y que no sea el EMOM, que no alterna con nada.
+// Con quién puede alternar un ejercicio: cualquier otro del día que cumpla
+// la regla de Jose — la diferencia de series no pasa de 1 — y que no esté
+// ya en el bloque de otro. El EMOM no alterna con nada.
 function candidatosPara(day, ex) {
-  if (bloqueDe(day, ex) || ex === "DOMINADAS") return [];
-  const n = getSeries(day, ex);
-  return ordenDelDia(day).filter(o =>
-    o !== ex && o !== "DOMINADAS" && !bloqueDe(day, o) && Math.abs(getSeries(day, o) - n) <= 1);
+  if (ex === "DOMINADAS") return [];
+  const mio = bloqueDe(day, ex) || [ex], n = getSeries(day, ex);
+  return ordenDelDia(day).filter(o => {
+    if (o === ex || o === "DOMINADAS") return false;
+    const b = bloqueDe(day, o);
+    if (b && !mio.includes(o)) return false;
+    return Math.abs(getSeries(day, o) - n) <= 1;
+  });
 }
 // Alternar dos compuestos pesados a 45 s no es optimizar: el que falla es la
 // fatiga general, no el músculo. No se impide, se avisa.
 function ambosPesados(a, b) { return DESCANSO_SUELTO[a] === 180 && DESCANSO_SUELTO[b] === 180; }
-function emparejar(a, b) {
-  if (!a || !b || a === b) return;
-  sManual.push([a, b]);
-  haptic(14);
-  persistLinks(); cerrarPairPanel(); repintarOrden();
-  showToast(ambosPesados(a, b) ? "Alternando · los dos son pesados, vas a perder en ambos" : "Alternando con " + b);
+
+// ─── HOJA DE EMPAREJAR ──────────────────────────────────────────
+// Se marcan varios de una vez: lo marcado forma un bloque con el ejercicio
+// de origen. Cada toque se aplica al momento sobre la barra y los
+// descansos, para ver el efecto mientras se elige; las tarjetas se
+// reordenan al cerrar, que si no la hoja parpadearía en cada toque.
+let pairSheetEx = null;
+const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';
+function abrirPairPanel(ex) {
+  pairSheetEx = ex;
+  renderPairSheet();
+  const bg = document.getElementById("pair-bg"), sh = document.getElementById("pair-sheet");
+  bg.classList.add("open");
+  requestAnimationFrame(() => sh.classList.add("open"));
+  haptic(10);
 }
-// Saca un ejercicio de su bloque: quita los pares manuales que lo tocan y
-// marca como rotos los de la rutina, que vuelven solos al día siguiente.
-function deshacerBloque(ex) {
-  const b = bloqueDe(currentDay, ex);
-  if (!b) return;
-  sManual = sManual.filter(([x, y]) => x !== ex && y !== ex);
-  paresFijos(currentDay).forEach(([x, y]) => { if (x === ex || y === ex) sRotas.add(parKey(x, y)); });
-  haptic(8);
-  persistLinks(); cerrarPairPanel(); repintarOrden();
-  showToast("Series seguidas");
+function cerrarPairPanel() {
+  const bg = document.getElementById("pair-bg"), sh = document.getElementById("pair-sheet");
+  if (sh) sh.classList.remove("open");
+  if (bg) bg.classList.remove("open");
+  if (pairSheetEx) { pairSheetEx = null; repintarOrden(); }
+}
+function renderPairSheet() {
+  const ex = pairSheetEx, sh = document.getElementById("pair-sheet");
+  if (!ex || !sh) return;
+  const mio = bloqueDe(currentDay, ex) || [];
+  const cands = candidatosPara(currentDay, ex);
+  const filas = cands.map(c => {
+    const sel = mio.includes(c);
+    const warn = ambosPesados(ex, c) ? '<span class="pair-warn">pesado</span>' : "";
+    return `<button type="button" class="pair-opt${sel ? " sel" : ""}" onclick="toggleSel('${c.replace(/'/g, "\\'")}')" aria-pressed="${sel}">`
+      + `<span class="pair-mark">${CHECK_SVG}</span>`
+      + `<span class="pair-nm">${c}</span>`
+      + `<span class="pair-n">${getSeries(currentDay, c)} ser${warn}</span></button>`;
+  }).join("");
+  const seg = descansoDe(currentDay, ex);
+  const sub = mio.length
+    ? `Alternando con ${mio.filter(x => x !== ex).join(" · ")} · descanso ${seg} s`
+    : `Ahora va suelto · descanso ${seg} s`;
+  sh.innerHTML = `<div class="pair-grab"></div><div class="pair-title">${ex}</div>`
+    + `<div class="pair-sub" id="pair-sub">${sub}</div>`
+    + `<div class="pair-list">${filas || '<div class="pair-sub">Ningún otro ejercicio de hoy cuadra en series con éste.</div>'}</div>`
+    + `<button type="button" class="pair-done" onclick="cerrarPairPanel()">Listo</button>`;
+}
+// Marca o desmarca un compañero. Al desmarcar se aísla ese ejercicio: se
+// quitan los pares manuales que lo tocan y se dan por rotos los de la
+// rutina, así un trío se deshace por la pieza que se quita y el resto
+// sigue unido.
+function toggleSel(otro) {
+  const ex = pairSheetEx; if (!ex) return;
+  const mio = bloqueDe(currentDay, ex) || [];
+  if (mio.includes(otro)) {
+    sManual = sManual.filter(([x, y]) => x !== otro && y !== otro);
+    paresFijos(currentDay).forEach(([x, y]) => { if (x === otro || y === otro) sRotas.add(parKey(x, y)); });
+    haptic(8);
+  } else {
+    paresFijos(currentDay).forEach(([x, y]) => {
+      if ((x === ex && y === otro) || (x === otro && y === ex)) sRotas.delete(parKey(x, y));
+    });
+    if (!(bloqueDe(currentDay, ex) || []).includes(otro)) sManual.push([ex, otro]);
+    haptic(14);
+    if (ambosPesados(ex, otro)) showToast("Los dos son pesados: a 45 s vas a perder en ambos");
+  }
+  persistLinks();
+  renderPairSheet();      // repinta las marcas
+  renderExIndexBar();     // la barra se mueve en vivo
+  refreshRestChips();     // y los descansos de las tarjetas ya montadas
+}
+// Repinta descanso y eslabón sin reconstruir las tarjetas, para no borrar
+// lo que esté escrito a medias.
+function refreshRestChips() {
+  (ROUTINE[currentDay] || []).forEach(ex => {
+    const grp = document.getElementById("rg-" + safeId(ex));
+    if (grp) grp.outerHTML = buildRestGrp(ex);
+  });
 }
 // Un cambio de emparejamiento mueve tarjetas de sitio, así que hay que
 // reconstruir — pero capturando antes lo escrito, que si no se pierde.
@@ -3383,34 +3485,17 @@ function repintarOrden() {
   updateProg();
 }
 const LINK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 007.5.5l3-3a5 5 0 00-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 00-7.5-.5l-3 3a5 5 0 007 7l1.7-1.7"/></svg>';
-// Descanso + eslabón de una tarjeta. El eslabón sale encendido si el
-// ejercicio está alternando (lo saca de ahí) y apagado si está suelto y
-// tiene con quién emparejarse (abre el selector).
+// Descanso + eslabón de una tarjeta. El eslabón abre la hoja siempre que
+// haya con quién alternar; sale encendido si ya está alternando.
 function buildRestGrp(ex) {
   const id = safeId(ex), seg = descansoDe(currentDay, ex);
   const chip = `<span class="rest-chip${seg === DESCANSO_PAREJA ? " alt" : ""}" id="rest-${id}">${seg} s</span>`;
   let btn = "";
   const comps = companerosDe(currentDay, ex);
-  if (comps.length) {
-    btn = `<button type="button" class="link-btn on" onclick="deshacerBloque('${ex}')" aria-label="Dejar de alternar con ${comps.join(" y ")}">${LINK_SVG}</button>`;
-  } else if (candidatosPara(currentDay, ex).length) {
-    btn = `<button type="button" class="link-btn" onclick="abrirPairPanel('${ex}')" aria-label="Elegir con qué ejercicio alternar">${LINK_SVG}</button>`;
+  if (comps.length || candidatosPara(currentDay, ex).length) {
+    btn = `<button type="button" class="link-btn${comps.length ? " on" : ""}" onclick="abrirPairPanel('${ex.replace(/'/g, "\\'")}')" aria-label="${comps.length ? "Alternando con " + comps.join(" y ") + ". Tocar para cambiar." : "Elegir con qué ejercicios alternar"}">${LINK_SVG}</button>`;
   }
   return `<div class="rest-grp" id="rg-${id}">${chip}${btn}</div>`;
-}
-// Selector de compañero: panel sobre la propia tarjeta, mismo sitio que el
-// de "última vez", para no abrir un diálogo encima de toda la pantalla.
-let pairPanelEx = null;
-function abrirPairPanel(ex) { pairPanelEx = ex; renderExercises(); }
-function cerrarPairPanel() { pairPanelEx = null; }
-function buildPairPanel(ex) {
-  if (pairPanelEx !== ex) return "";
-  const cands = candidatosPara(currentDay, ex);
-  const filas = cands.map(c => {
-    const aviso = ambosPesados(ex, c) ? `<span class="pair-warn">pesado</span>` : "";
-    return `<button type="button" class="pair-opt" onclick="emparejar('${ex}','${c}')"><span>${c}</span><span class="pair-n">${getSeries(currentDay, c)}${aviso}</span></button>`;
-  }).join("");
-  return `<div class="ex-pair-overlay open"><div class="pair-hdr">Alternar con<button type="button" class="pair-x" onclick="cerrarPairPanel();renderExercises()" aria-label="Cerrar">×</button></div><div class="pair-list">${filas}</div></div>`;
 }
 
 const DAY_TITLE = { lunes:"TORSO", martes:"PIERNA", miercoles:"BRAZO", jueves:"TORSO", viernes:"ESPALDA", sabado:"PIERNA" };
@@ -4636,7 +4721,7 @@ function buildNormalExerciseCard(ex) {
   card.id = id;
   card.dataset.ex = ex; card.dataset.kind = "normal";
   observeReveal(card);
-  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}${nameBadge}</span><button type="button" class="lock-dot" id="lk-${id}" onclick="toggleLock('${ex}')" aria-label="Bloquear o desbloquear el ejercicio"><span></span></button></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span><button type="button" class="unit-toggle" onclick="toggleWeightUnit()">${weightUnit}</button></div><input class="ex-input${pesoProg.cls}"${pesoProg.style} placeholder="Peso (${weightUnit})" type="number" inputmode="decimal" value="${pesoDisplayValue(ex)}" data-rendered="${pesoDisplayValue(ex)}" data-last-val="${lastPesoKg != null ? lastPesoKg : ""}" ${done?"disabled":""} data-ex="${ex}" data-field="peso" oninput="updateSt(this)"><span class="peso-equiv tnum" id="pe-${id}">${pesoEquivHtml(ex)}</span>${repsGridHtml(ex, total, done)}${refOverlayHtml}${buildPairPanel(ex)}</div><div class="prog-row"><div class="prog-row-left">${progLeft}</div>${buildRestGrp(ex)}${refToggleHtml}</div></div>`;
+  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}${nameBadge}</span><button type="button" class="lock-dot" id="lk-${id}" onclick="toggleLock('${ex}')" aria-label="Bloquear o desbloquear el ejercicio"><span></span></button></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span><button type="button" class="unit-toggle" onclick="toggleWeightUnit()">${weightUnit}</button></div><input class="ex-input${pesoProg.cls}"${pesoProg.style} placeholder="Peso (${weightUnit})" type="number" inputmode="decimal" value="${pesoDisplayValue(ex)}" data-rendered="${pesoDisplayValue(ex)}" data-last-val="${lastPesoKg != null ? lastPesoKg : ""}" ${done?"disabled":""} data-ex="${ex}" data-field="peso" oninput="updateSt(this)"><span class="peso-equiv tnum" id="pe-${id}">${pesoEquivHtml(ex)}</span>${repsGridHtml(ex, total, done)}${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left">${progLeft}</div>${buildRestGrp(ex)}${refToggleHtml}</div></div>`;
   return card;
 }
 function renderExercises() {
@@ -4924,7 +5009,7 @@ function buildDominadasNormalCard(ex) {
   card.id = id;
   card.dataset.ex = ex; card.dataset.kind = "normal";
   observeReveal(card);
-  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}</span><button type="button" class="lock-dot" id="lk-${id}" onclick="toggleLock('${ex}')" aria-label="Bloquear o desbloquear el ejercicio"><span></span></button></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span></div><div class="lastre-lbl-row">lastre (kg)</div><div class="lastre-grid" style="grid-template-columns:repeat(${total},1fr)">${lastreInputs}</div><div class="lastre-lbl-row">repeticiones</div>${repsGridHtml(ex, total, done)}${refOverlayHtml}${buildPairPanel(ex)}</div><div class="prog-row"><div class="prog-row-left"></div>${buildRestGrp(ex)}${refToggleHtml}</div></div>`;
+  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}</span><button type="button" class="lock-dot" id="lk-${id}" onclick="toggleLock('${ex}')" aria-label="Bloquear o desbloquear el ejercicio"><span></span></button></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span></div><div class="lastre-lbl-row">lastre (kg)</div><div class="lastre-grid" style="grid-template-columns:repeat(${total},1fr)">${lastreInputs}</div><div class="lastre-lbl-row">repeticiones</div>${repsGridHtml(ex, total, done)}${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left"></div>${buildRestGrp(ex)}${refToggleHtml}</div></div>`;
   return card;
 }
 function buildEMOMCard(ex) {
