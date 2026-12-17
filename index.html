@@ -2270,12 +2270,27 @@ input:focus, select:focus, textarea:focus {
    todas arrancan cerradas: se ve el indice de un vistazo y se abre solo
    lo que se va a tocar. El plegado se monta desde JS (setupSettGroups)
    para no depender de como este escrito el HTML de cada grupo. */
+/* Mismo lenguaje que los botones de dia y las cabeceras de ejercicio:
+   rectangulo de esquinas redondas (no pastilla), fondo oscuro, texto
+   blanco en la tipografia de display. */
 button.sett-group-title {
   display: flex; align-items: center; justify-content: space-between;
-  width: 100%; background: none; border: none; cursor: pointer;
-  font-family: inherit; text-align: left;
-  padding: 15px 16px; margin: 0;
+  width: 100%; cursor: pointer; text-align: left;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  color: var(--text);
+  font-family: var(--font-disp);
+  font-size: 17px; font-weight: 400;
+  letter-spacing: 0.6px; text-transform: uppercase;
+  padding: 16px 18px; margin: 0;
   -webkit-tap-highlight-color: transparent;
+  transition: background 0.22s ease, border-color 0.22s ease;
+}
+button.sett-group-title[aria-expanded="true"] {
+  background: rgba(255,255,255,0.07);
+  border-color: var(--border-3, rgba(255,255,255,0.18));
+  border-bottom-left-radius: 0; border-bottom-right-radius: 0;
 }
 button.sett-group-title .sett-chev {
   font-size: 17px; color: var(--text-3); line-height: 1;
@@ -2288,6 +2303,17 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
 }
 .sett-group-body > div { overflow: hidden; min-height: 0; }
 .sett-group.open .sett-group-body { grid-template-rows: 1fr; }
+.sett-group {
+  background: none; border: none; box-shadow: none;
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.sett-group::after { display: none; }
+.sett-group .sett-group-body > div {
+  background: var(--bg-card-solid);
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 var(--r-sm) var(--r-sm);
+}
 </style>
 </head>
 
