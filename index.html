@@ -682,6 +682,45 @@ body::after {
    ninguna del mismo día — se enseña igual para no dejar al usuario sin
    referencia, pero marcada para que no se lea como comparable. */
 .ref-otro-dia { font-size: 10px; color: var(--text-3); margin-top: -2px; }
+/* Selector de compañero: ocupa el mismo rectángulo que el panel de "última
+   vez" (.ex-ref-overlay), así que no añade altura a la tarjeta ni abre un
+   diálogo sobre toda la pantalla. */
+.ex-pair-overlay {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 12px 12px 10px;
+  border-radius: var(--r-xs);
+  background: var(--bg-card-solid);
+  z-index: 4;
+  animation: pairIn 0.22s cubic-bezier(0.22,1,0.36,1);
+}
+@keyframes pairIn { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: none; } }
+.pair-hdr {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+  color: var(--text-3); flex-shrink: 0;
+}
+.pair-x {
+  background: none; border: none; color: var(--text-3);
+  font-size: 18px; line-height: 1; padding: 0 2px; cursor: pointer; font-family: inherit;
+}
+.pair-list { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; min-height: 0; }
+.pair-opt {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  background: rgba(255,255,255,0.055); border: 1px solid var(--border);
+  border-radius: var(--r-xs); color: var(--text);
+  font-family: var(--font-disp); font-size: 13px; letter-spacing: 0.3px;
+  padding: 9px 11px; cursor: pointer; text-align: left; flex-shrink: 0;
+  transition: background 0.16s ease, transform 0.12s ease;
+}
+.pair-opt:active { transform: scale(0.98); background: rgba(255,255,255,0.1); }
+.pair-n { font-family: var(--font-mono); font-size: 11px; color: var(--text-3); display: flex; align-items: center; gap: 6px; }
+.pair-warn {
+  font-family: var(--font-mono); font-size: 9px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  color: var(--amber); background: var(--amber-bg);
+  border-radius: 3px; padding: 1px 4px;
+}
 /* Con quién alterna, al pie del panel de referencia. */
 .ref-bloque {
   font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
@@ -3229,107 +3268,149 @@ const DESCANSO_SUELTO = {
 const DESCANSO_SUELTO_DEF = 120;  // aislamiento
 const DESCANSO_PAREJA = 45;       // dentro de un bloque, hasta el siguiente ejercicio
 
-// Enlaces manuales del día en curso: Set de índices. Se guardan por fecha en
-// su propia clave, no dentro del borrador, porque el borrador se limpia en
-// cuanto el entreno se guarda bien y estos tienen que seguir ahí.
-let sLinks = new Set();
+// Emparejamientos del día en curso. Se guardan por fecha en su propia clave,
+// no dentro del borrador, porque el borrador se limpia en cuanto el entreno
+// se guarda bien y estos tienen que seguir ahí.
+//   sManual  pares [A,B] que Jose monta ese día
+//   sRotas   pares de la rutina que ese día NO va a poder hacer alternando
+let sManual = [], sRotas = new Set();
 function linksKey(date) { return "gt_links_" + date; }
+function parKey(a, b) { return a + "|" + b; }
 function persistLinks() {
   if (!currentDay) return;
   try {
-    if (sLinks.size) localStorage.setItem(linksKey(currentDate), JSON.stringify({ day: currentDay, links: [...sLinks] }));
+    if (sManual.length || sRotas.size)
+      localStorage.setItem(linksKey(currentDate), JSON.stringify({ day: currentDay, manual: sManual, rotas: [...sRotas] }));
     else localStorage.removeItem(linksKey(currentDate));
   } catch {}
 }
 function loadLinks() {
-  sLinks = new Set();
+  sManual = []; sRotas = new Set();
   try {
     const raw = JSON.parse(localStorage.getItem(linksKey(currentDate)) || "null");
-    if (raw && raw.day === currentDay && Array.isArray(raw.links)) sLinks = new Set(raw.links);
+    if (raw && raw.day === currentDay) {
+      if (Array.isArray(raw.manual)) sManual = raw.manual.filter(p => Array.isArray(p) && p.length === 2);
+      if (Array.isArray(raw.rotas)) sRotas = new Set(raw.rotas);
+    }
   } catch {}
 }
-// Índices enlazados por la rutina. Se resuelven contra ROUTINE en cada
-// llamada para que un cambio de orden no deje un bloque apuntando a nada.
-function linksFijos(day) {
-  const exs = ROUTINE[day] || [], set = new Set();
+// Los bloques de la rutina, como pares sueltos: un trío son dos pares, y así
+// se puede romper solo la mitad si hace falta.
+function paresFijos(day) {
+  const exs = ROUTINE[day] || [], out = [];
   (BLOQUES_FIJOS[day] || []).forEach(grupo => {
-    for (let k = 0; k < grupo.length - 1; k++) {
-      const i = exs.indexOf(grupo[k]);
-      if (i >= 0 && exs[i + 1] === grupo[k + 1]) set.add(i);
-    }
+    for (let k = 0; k < grupo.length - 1; k++)
+      if (exs.includes(grupo[k]) && exs.includes(grupo[k + 1])) out.push([grupo[k], grupo[k + 1]]);
   });
-  return set;
+  return out;
 }
-function linksTodos(day) { const s = linksFijos(day); sLinks.forEach(i => s.add(i)); return s; }
-function enBloqueFijo(day, i) { const f = linksFijos(day); return f.has(i) || f.has(i - 1); }
-// Un enlace manual solo vale entre dos contiguos que no estén ya en un bloque
-// de la rutina (si no saldrían bloques mixtos de cuatro) y que cumplan la
-// regla de alternancia: la diferencia de series no pasa de 1.
-function puedeEnlazar(day, i) {
-  const exs = ROUTINE[day] || [];
-  if (i < 0 || i >= exs.length - 1) return false;
-  if (enBloqueFijo(day, i) || enBloqueFijo(day, i + 1)) return false;
-  if (exs[i] === "DOMINADAS" || exs[i + 1] === "DOMINADAS") return false;  // el EMOM no alterna
-  return Math.abs(getSeries(day, exs[i]) - getSeries(day, exs[i + 1])) <= 1;
+function paresEfectivos(day) {
+  const fijos = paresFijos(day).filter(([a, b]) => !sRotas.has(parKey(a, b)));
+  return fijos.concat(sManual.filter(([a, b]) => (ROUTINE[day] || []).includes(a) && (ROUTINE[day] || []).includes(b)));
 }
+function esParFijo(day, a, b) { return paresFijos(day).some(([x, y]) => (x === a && y === b) || (x === b && y === a)); }
+// Une los pares en bloques. Dos pares que comparten un ejercicio son el mismo
+// bloque (así sale el trío del antebrazo), y dentro de cada uno se respeta el
+// orden de la rutina.
+function bloquesEfectivos(day) {
+  const base = ROUTINE[day] || [], grupos = [];
+  paresEfectivos(day).forEach(([a, b]) => {
+    const ga = grupos.find(g => g.includes(a)), gb = grupos.find(g => g.includes(b));
+    if (ga && gb) { if (ga !== gb) { gb.forEach(x => { if (!ga.includes(x)) ga.push(x); }); grupos.splice(grupos.indexOf(gb), 1); } }
+    else if (ga) { if (!ga.includes(b)) ga.push(b); }
+    else if (gb) { if (!gb.includes(a)) gb.push(a); }
+    else grupos.push([a, b]);
+  });
+  grupos.forEach(g => g.sort((x, y) => base.indexOf(x) - base.indexOf(y)));
+  return grupos;
+}
+function bloqueDe(day, ex) { return bloquesEfectivos(day).find(g => g.includes(ex)) || null; }
+// El orden en que se va a hacer el día: cada bloque entero en la posición de
+// su primer miembro, para que un ejercicio emparejado "de lejos" se coloque
+// al lado del suyo en vez de dejar el hueco donde estaba.
+function ordenDelDia(day) {
+  const base = ROUTINE[day] || [], bloques = bloquesEfectivos(day);
+  const puesto = new Set(), out = [];
+  base.forEach(ex => {
+    if (puesto.has(ex)) return;
+    const b = bloques.find(g => g.includes(ex));
+    if (b) b.forEach(m => { if (!puesto.has(m)) { out.push(m); puesto.add(m); } });
+    else { out.push(ex); puesto.add(ex); }
+  });
+  return out;
+}
+function exsDelDia() { return ordenDelDia(currentDay); }
 function descansoDe(day, ex) {
-  const exs = ROUTINE[day] || [], i = exs.indexOf(ex);
-  const todos = linksTodos(day);
-  if (i >= 0 && (todos.has(i) || todos.has(i - 1))) return DESCANSO_PAREJA;
+  if (bloqueDe(day, ex)) return DESCANSO_PAREJA;
   return DESCANSO_SUELTO[ex] !== undefined ? DESCANSO_SUELTO[ex] : DESCANSO_SUELTO_DEF;
 }
-// Los otros ejercicios del bloque, en orden, para la línea del panel de info.
-function companerosDe(day, ex) {
-  const exs = ROUTINE[day] || [], i = exs.indexOf(ex);
-  if (i < 0) return [];
-  const todos = linksTodos(day);
-  let a = i; while (todos.has(a - 1)) a--;
-  let b = i; while (todos.has(b)) b++;
-  return exs.slice(a, b + 1).filter(x => x !== ex);
+function companerosDe(day, ex) { const b = bloqueDe(day, ex); return b ? b.filter(x => x !== ex) : []; }
+// Con quién se puede emparejar un ejercicio suelto: cualquier otro suelto del
+// día que cumpla la regla de Jose — la diferencia de series no pasa de 1 —
+// y que no sea el EMOM, que no alterna con nada.
+function candidatosPara(day, ex) {
+  if (bloqueDe(day, ex) || ex === "DOMINADAS") return [];
+  const n = getSeries(day, ex);
+  return ordenDelDia(day).filter(o =>
+    o !== ex && o !== "DOMINADAS" && !bloqueDe(day, o) && Math.abs(getSeries(day, o) - n) <= 1);
 }
-// Qué enlace controla el botón de una tarjeta: el de delante si se puede
-// hacer, y si no el de atrás cuando ya está hecho — así un bloque siempre
-// se puede deshacer desde cualquiera de sus dos ejercicios.
-function linkTargetIdx(day, i) {
-  // Un enlace que ya existe manda sobre uno nuevo: el eslabón de un
-  // ejercicio que ya está alternando lo saca del bloque, mire hacia donde
-  // mire. Si no, enlaza con el siguiente.
-  if (sLinks.has(i)) return i;
-  if (i > 0 && sLinks.has(i - 1)) return i - 1;
-  if (puedeEnlazar(day, i)) return i;
-  return null;
+// Alternar dos compuestos pesados a 45 s no es optimizar: el que falla es la
+// fatiga general, no el músculo. No se impide, se avisa.
+function ambosPesados(a, b) { return DESCANSO_SUELTO[a] === 180 && DESCANSO_SUELTO[b] === 180; }
+function emparejar(a, b) {
+  if (!a || !b || a === b) return;
+  sManual.push([a, b]);
+  haptic(14);
+  persistLinks(); cerrarPairPanel(); repintarOrden();
+  showToast(ambosPesados(a, b) ? "Alternando · los dos son pesados, vas a perder en ambos" : "Alternando con " + b);
 }
-function toggleLink(ex) {
-  const exs = ROUTINE[currentDay] || [], i = exs.indexOf(ex);
-  const t = linkTargetIdx(currentDay, i);
-  if (t === null) return;
-  if (sLinks.has(t)) sLinks.delete(t); else sLinks.add(t);
-  const unido = sLinks.has(t);
-  haptic(unido ? 14 : 8);
-  persistLinks();
-  renderExIndexBar();
-  refreshRestChips();
-  showToast(unido ? "Alternando con " + exs[t === i ? i + 1 : i - 1] : "Series seguidas");
+// Saca un ejercicio de su bloque: quita los pares manuales que lo tocan y
+// marca como rotos los de la rutina, que vuelven solos al día siguiente.
+function deshacerBloque(ex) {
+  const b = bloqueDe(currentDay, ex);
+  if (!b) return;
+  sManual = sManual.filter(([x, y]) => x !== ex && y !== ex);
+  paresFijos(currentDay).forEach(([x, y]) => { if (x === ex || y === ex) sRotas.add(parKey(x, y)); });
+  haptic(8);
+  persistLinks(); cerrarPairPanel(); repintarOrden();
+  showToast("Series seguidas");
+}
+// Un cambio de emparejamiento mueve tarjetas de sitio, así que hay que
+// reconstruir — pero capturando antes lo escrito, que si no se pierde.
+function repintarOrden() {
+  try { captureInputs(); } catch {}
+  renderExercises();
+  updateProg();
 }
 const LINK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 007.5.5l3-3a5 5 0 00-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 00-7.5-.5l-3 3a5 5 0 007 7l1.7-1.7"/></svg>';
-// Descanso + eslabón de una tarjeta. El eslabón solo sale donde significa
-// algo: en un bloque de la rutina, apagado y encendido a la vez (está
-// enlazado pero no se toca), y donde Jose puede emparejar de verdad.
+// Descanso + eslabón de una tarjeta. El eslabón sale encendido si el
+// ejercicio está alternando (lo saca de ahí) y apagado si está suelto y
+// tiene con quién emparejarse (abre el selector).
 function buildRestGrp(ex) {
-  const exs = ROUTINE[currentDay] || [], i = exs.indexOf(ex), id = safeId(ex);
-  const seg = descansoDe(currentDay, ex);
+  const id = safeId(ex), seg = descansoDe(currentDay, ex);
   const chip = `<span class="rest-chip${seg === DESCANSO_PAREJA ? " alt" : ""}" id="rest-${id}">${seg} s</span>`;
   let btn = "";
-  if (enBloqueFijo(currentDay, i)) {
-    btn = `<span class="link-btn on fixed" aria-hidden="true">${LINK_SVG}</span>`;
-  } else {
-    const t = linkTargetIdx(currentDay, i);
-    if (t !== null) {
-      const on = sLinks.has(t), otro = exs[t === i ? i + 1 : i - 1];
-      btn = `<button type="button" class="link-btn${on ? " on" : ""}" id="lnk-${id}" onclick="toggleLink('${ex}')" aria-pressed="${on}" aria-label="${on ? "Dejar de alternar con " + otro : "Alternar con " + otro}">${LINK_SVG}</button>`;
-    }
+  const comps = companerosDe(currentDay, ex);
+  if (comps.length) {
+    btn = `<button type="button" class="link-btn on" onclick="deshacerBloque('${ex}')" aria-label="Dejar de alternar con ${comps.join(" y ")}">${LINK_SVG}</button>`;
+  } else if (candidatosPara(currentDay, ex).length) {
+    btn = `<button type="button" class="link-btn" onclick="abrirPairPanel('${ex}')" aria-label="Elegir con qué ejercicio alternar">${LINK_SVG}</button>`;
   }
   return `<div class="rest-grp" id="rg-${id}">${chip}${btn}</div>`;
+}
+// Selector de compañero: panel sobre la propia tarjeta, mismo sitio que el
+// de "última vez", para no abrir un diálogo encima de toda la pantalla.
+let pairPanelEx = null;
+function abrirPairPanel(ex) { pairPanelEx = ex; renderExercises(); }
+function cerrarPairPanel() { pairPanelEx = null; }
+function buildPairPanel(ex) {
+  if (pairPanelEx !== ex) return "";
+  const cands = candidatosPara(currentDay, ex);
+  const filas = cands.map(c => {
+    const aviso = ambosPesados(ex, c) ? `<span class="pair-warn">pesado</span>` : "";
+    return `<button type="button" class="pair-opt" onclick="emparejar('${ex}','${c}')"><span>${c}</span><span class="pair-n">${getSeries(currentDay, c)}${aviso}</span></button>`;
+  }).join("");
+  return `<div class="ex-pair-overlay open"><div class="pair-hdr">Alternar con<button type="button" class="pair-x" onclick="cerrarPairPanel();renderExercises()" aria-label="Cerrar">×</button></div><div class="pair-list">${filas}</div></div>`;
 }
 
 const DAY_TITLE = { lunes:"TORSO", martes:"PIERNA", miercoles:"BRAZO", jueves:"TORSO", viernes:"ESPALDA", sabado:"PIERNA" };
@@ -4555,7 +4636,7 @@ function buildNormalExerciseCard(ex) {
   card.id = id;
   card.dataset.ex = ex; card.dataset.kind = "normal";
   observeReveal(card);
-  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}${nameBadge}</span><button type="button" class="lock-dot" id="lk-${id}" onclick="toggleLock('${ex}')" aria-label="Bloquear o desbloquear el ejercicio"><span></span></button></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span><button type="button" class="unit-toggle" onclick="toggleWeightUnit()">${weightUnit}</button></div><input class="ex-input${pesoProg.cls}"${pesoProg.style} placeholder="Peso (${weightUnit})" type="number" inputmode="decimal" value="${pesoDisplayValue(ex)}" data-rendered="${pesoDisplayValue(ex)}" data-last-val="${lastPesoKg != null ? lastPesoKg : ""}" ${done?"disabled":""} data-ex="${ex}" data-field="peso" oninput="updateSt(this)"><span class="peso-equiv tnum" id="pe-${id}">${pesoEquivHtml(ex)}</span>${repsGridHtml(ex, total, done)}${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left">${progLeft}</div>${buildRestGrp(ex)}${refToggleHtml}</div></div>`;
+  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}${nameBadge}</span><button type="button" class="lock-dot" id="lk-${id}" onclick="toggleLock('${ex}')" aria-label="Bloquear o desbloquear el ejercicio"><span></span></button></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span><button type="button" class="unit-toggle" onclick="toggleWeightUnit()">${weightUnit}</button></div><input class="ex-input${pesoProg.cls}"${pesoProg.style} placeholder="Peso (${weightUnit})" type="number" inputmode="decimal" value="${pesoDisplayValue(ex)}" data-rendered="${pesoDisplayValue(ex)}" data-last-val="${lastPesoKg != null ? lastPesoKg : ""}" ${done?"disabled":""} data-ex="${ex}" data-field="peso" oninput="updateSt(this)"><span class="peso-equiv tnum" id="pe-${id}">${pesoEquivHtml(ex)}</span>${repsGridHtml(ex, total, done)}${refOverlayHtml}${buildPairPanel(ex)}</div><div class="prog-row"><div class="prog-row-left">${progLeft}</div>${buildRestGrp(ex)}${refToggleHtml}</div></div>`;
   return card;
 }
 function renderExercises() {
@@ -4564,7 +4645,7 @@ function renderExercises() {
   if (carousel) carousel.style.display = "none";
   const list = document.getElementById("ex-list");
   list.style.display = "flex";
-  const exercises = ROUTINE[currentDay] || [];
+  const exercises = exsDelDia();
   list.innerHTML = "";
   revealSeq = 0;
   exercises.forEach(ex => list.appendChild(buildExerciseCard(ex)));
@@ -4671,7 +4752,7 @@ function updateExBarActive(idx) {
   const track = document.getElementById("ex-index-track");
   const countEl = document.getElementById("ex-index-count");
   if (track) Array.from(track.children).forEach((seg, i) => seg.classList.toggle("active", i === idx));
-  if (countEl) { const exs = ROUTINE[currentDay] || []; countEl.textContent = (idx + 1) + "/" + exs.length; }
+  if (countEl) { const exs = exsDelDia(); countEl.textContent = (idx + 1) + "/" + exs.length; }
 }
 // Monta las trece tarjetas de golpe — solo se llama al cambiar de día o de
 // fecha (selectDay/onDateChange), nunca al deslizar.
@@ -4682,7 +4763,7 @@ function renderExCarousel(opts) {
   list.style.display = "none";
   outer.style.display = "block";
   const track = document.getElementById("ex-carousel-track");
-  const exs = ROUTINE[currentDay] || [];
+  const exs = exsDelDia();
   if (!exs.length) { track.innerHTML = ""; updateProg(); return; }
   if (exCarouselIndex > exs.length - 1) exCarouselIndex = exs.length - 1;
   if (exCarouselIndex < 0) exCarouselIndex = 0;
@@ -4770,7 +4851,7 @@ function refreshCarouselDepthSwitch() {
 // último, desliza solo al siguiente, que ya está montado (D1: las 13 están
 // siempre en el DOM) — scroll nativo puro, nunca una reconstrucción.
 function advanceExCarousel() {
-  const exs = ROUTINE[currentDay] || [];
+  const exs = exsDelDia();
   const nextIdx = exCarouselIndex + 1;
   if (nextIdx >= exs.length) return;
   closeRefPanel();
@@ -4843,7 +4924,7 @@ function buildDominadasNormalCard(ex) {
   card.id = id;
   card.dataset.ex = ex; card.dataset.kind = "normal";
   observeReveal(card);
-  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}</span><button type="button" class="lock-dot" id="lk-${id}" onclick="toggleLock('${ex}')" aria-label="Bloquear o desbloquear el ejercicio"><span></span></button></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span></div><div class="lastre-lbl-row">lastre (kg)</div><div class="lastre-grid" style="grid-template-columns:repeat(${total},1fr)">${lastreInputs}</div><div class="lastre-lbl-row">repeticiones</div>${repsGridHtml(ex, total, done)}${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left"></div>${buildRestGrp(ex)}${refToggleHtml}</div></div>`;
+  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}</span><button type="button" class="lock-dot" id="lk-${id}" onclick="toggleLock('${ex}')" aria-label="Bloquear o desbloquear el ejercicio"><span></span></button></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span></div><div class="lastre-lbl-row">lastre (kg)</div><div class="lastre-grid" style="grid-template-columns:repeat(${total},1fr)">${lastreInputs}</div><div class="lastre-lbl-row">repeticiones</div>${repsGridHtml(ex, total, done)}${refOverlayHtml}${buildPairPanel(ex)}</div><div class="prog-row"><div class="prog-row-left"></div>${buildRestGrp(ex)}${refToggleHtml}</div></div>`;
   return card;
 }
 function buildEMOMCard(ex) {
@@ -5034,7 +5115,7 @@ function completarEjercicio(ex, total) {
   // Avanza solo al siguiente ejercicio: no si es el último, y no si el
   // usuario ya se ha movido a otra tarjeta en ese medio segundo.
   if (carouselMode) {
-    const exs = ROUTINE[currentDay] || [];
+    const exs = exsDelDia();
     const myIdx = exs.indexOf(ex);
     if (myIdx >= 0 && myIdx < exs.length - 1) {
       setTimeout(() => { if (exCarouselIndex === myIdx) advanceExCarousel(); }, 500);
@@ -5139,7 +5220,7 @@ function refreshShowLastAlwaysSwitch() {
 // existe en modo carrusel (en la lista no hay una sola tarjeta activa que
 // resaltar) — ver exCarouselIndex. Tocar un segmento salta a ese ejercicio.
 function updateProg() {
-  const exs = ROUTINE[currentDay] || [];
+  const exs = exsDelDia();
   const done = exs.filter(e => sState[e]?.done).length;
   const pct = exs.length ? (done / exs.length * 100) : 0;
   renderExIndexBar(exs, done);
@@ -5158,21 +5239,31 @@ function renderExIndexBar(exs, done) {
   const track = document.getElementById("ex-index-track");
   const countEl = document.getElementById("ex-index-count");
   if (!bar || !track) return;
-  // Repintado suelto (al enlazar/desenlazar): se recalcula lo que no venga.
-  if (!exs) exs = ROUTINE[currentDay] || [];
+  // Repintado suelto (al emparejar): se recalcula lo que no venga.
+  if (!exs) exs = exsDelDia();
   if (done === undefined) done = exs.filter(e => sState[e] && sState[e].done).length;
   if (!currentDay || !exs.length) { bar.style.display = "none"; return; }
   bar.style.display = "flex";
   const activeIdx = carouselMode ? exCarouselIndex : -1;
-  const todos = linksTodos(currentDay), fijos = linksFijos(currentDay);
+  const bloques = bloquesEfectivos(currentDay);
+  const fijos = paresFijos(currentDay);
   track.innerHTML = exs.map((ex, i) => {
     const st = sState[ex];
     const estado = st?.done ? (st.unlocked ? " done open" : " done locked") : "";
-    // Carril: arriba la rutina, abajo lo emparejado hoy, centro los sueltos.
-    const sigue = todos.has(i), viene = todos.has(i - 1);
-    let carril = "";
-    if (sigue || viene) carril = (fijos.has(i) || fijos.has(i - 1)) ? " blk-fijo" : " blk-manual";
-    const union = (viene ? " blk-cont" : "") + (sigue ? " blk-open" : "");
+    // Carril: arriba lo que manda la rutina, abajo lo emparejado hoy, en el
+    // centro lo que va suelto. Un bloque es "de rutina" si todos sus pares
+    // lo son; en cuanto Jose mete uno a mano, baja entero.
+    const b = bloques.find(g => g.includes(ex));
+    let carril = "", union = "";
+    if (b) {
+      const k = b.indexOf(ex);
+      const deRutina = b.every((m, j) => j === 0 || esParFijo(currentDay, b[j - 1], m));
+      carril = deRutina ? " blk-fijo" : " blk-manual";
+      // Pegado solo si el vecino del bloque es de verdad el de al lado en la
+      // barra: si no, los dos trozos quedarían cosidos por error.
+      if (k > 0 && exs[i - 1] === b[k - 1]) union += " blk-cont";
+      if (k < b.length - 1 && exs[i + 1] === b[k + 1]) union += " blk-open";
+    }
     const cls = "ex-index-seg" + estado + carril + union + (i === activeIdx ? " active" : "");
     return `<button type="button" class="${cls}" onclick="jumpToExercise(${i})" aria-label="${ex}"></button>`;
   }).join("");
@@ -5181,20 +5272,11 @@ function renderExIndexBar(exs, done) {
 // Repinta el dato de descanso y el estado del eslabón en todas las tarjetas,
 // sin reconstruirlas: enlazar cambia el descanso de los dos ejercicios del
 // bloque, y reconstruir borraría lo que esté escrito a medias.
-function refreshRestChips() {
-  (ROUTINE[currentDay] || []).forEach(ex => {
-    const grp = document.getElementById("rg-" + safeId(ex));
-    if (!grp) return;
-    // Se sustituye el grupo entero, no solo el texto: enlazar puede hacer
-    // que el botón aparezca o desaparezca (ver linkTargetIdx).
-    grp.outerHTML = buildRestGrp(ex);
-  });
-}
 // Tocar un segmento de la barra: en carrusel, scroll nativo suave hasta la
 // tarjeta (D1: las 13 están siempre montadas, no hay "destino lejano" que
 // reconstruir). En lista, solo hace scroll hasta la tarjeta.
 function jumpToExercise(i) {
-  const exs = ROUTINE[currentDay] || [];
+  const exs = exsDelDia();
   if (i < 0 || i >= exs.length) return;
   if (!carouselMode) {
     const card = document.getElementById(safeId(exs[i]));
@@ -7502,7 +7584,7 @@ function wipeAllData() {
   // gimnasio (qué placa es cada peso), no un dato de entrenamiento.
   _dataCache = null; _fisicoCache = null;
   actOverrides = {};
-  sState = {}; sChecks = {}; sLinks = new Set(); currentDay = null; exCarouselIndex = 0; openRefPanel = null;
+  sState = {}; sChecks = {}; sManual = []; sRotas = new Set(); currentDay = null; exCarouselIndex = 0; openRefPanel = null;
 }
 
 // Se llama al arrancar, antes de cualquier migración de histórico. Tras
