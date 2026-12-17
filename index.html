@@ -748,8 +748,23 @@ body::after {
   color: var(--amber); background: var(--amber-bg);
   border-radius: 3px; padding: 1px 5px;
 }
-.pair-done {
+.pair-rut {
+  font-family: var(--font-mono); font-size: 9px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  color: var(--text-3); border: 1px solid var(--border-2);
+  border-radius: 3px; padding: 1px 5px; margin-left: 8px; white-space: nowrap;
+}
+.pair-reset {
   margin-top: 13px; flex-shrink: 0;
+  background: none; color: var(--text-2);
+  border: 1px solid var(--border-2); border-radius: 13px;
+  font-family: var(--font-disp); font-size: 13px; letter-spacing: 0.4px;
+  padding: 12px; width: 100%; cursor: pointer;
+  transition: transform 0.14s ease, background 0.18s ease;
+}
+.pair-reset:active { transform: scale(0.98); background: rgba(255,255,255,0.06); }
+.pair-done {
+  margin-top: 9px; flex-shrink: 0;
   background: #fff; color: #000; border: none; border-radius: 13px;
   font-family: var(--font-disp); font-size: 15px; letter-spacing: 0.5px;
   padding: 14px; width: 100%; cursor: pointer;
@@ -3129,7 +3144,7 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
    ============================================================ */
 
 // ─── VERSIÓN Y BACKUPS ───────────────────────────────────────────
-const APP_VERSION = 36;
+const APP_VERSION = 37;
 // Fecha/hora de la última actualización visible en Ajustes (sin número de
 // versión) — se actualiza a mano con cada cambio, leyendo la hora real
 // (TZ=Europe/Madrid date "+%d %b %Y %H:%M"), nunca a ojo.
@@ -3391,12 +3406,33 @@ function companerosDe(day, ex) { const b = bloqueDe(day, ex); return b ? b.filte
 function candidatosPara(day, ex) {
   if (ex === "DOMINADAS") return [];
   const mio = bloqueDe(day, ex) || [ex], n = getSeries(day, ex);
+  // Los compañeros que le da la rutina entran siempre, aunque el filtro de
+  // grupo los dejaría fuera (curl invertido y curl muñeca son los dos
+  // "Antebrazo" pero trabajan cosas distintas): ese bloque está decidido a
+  // mano y hay que poder rehacerlo después de romperlo.
+  const deRutina = new Set();
+  paresFijos(day).forEach(([x, y]) => { if (x === ex) deRutina.add(y); if (y === ex) deRutina.add(x); });
   return ordenDelDia(day).filter(o => {
     if (o === ex || o === "DOMINADAS") return false;
     const b = bloqueDe(day, o);
     if (b && !mio.includes(o)) return false;
+    if (deRutina.has(o)) return true;
+    // Alternar dos del mismo grupo no da descanso a nada: el músculo pasa de
+    // descansar lo suyo a descansar 45 s. Pullover con remo no es alternar.
+    if (MUSCLE[o] && MUSCLE[ex] && MUSCLE[o] === MUSCLE[ex]) return false;
     return Math.abs(getSeries(day, o) - n) <= 1;
   });
+}
+function esDeRutina(day, ex, otro) { return paresFijos(day).some(([x, y]) => (x === ex && y === otro) || (x === otro && y === ex)); }
+function hayCambiosHoy() { return sManual.length > 0 || sRotas.size > 0; }
+// Salida de emergencia: deshace todo lo tocado hoy y devuelve los bloques
+// de la rutina. Sin esto, romper uno y no acordarse de cuál era deja
+// atascado hasta el día siguiente.
+function restablecerRutina() {
+  sManual = []; sRotas = new Set();
+  haptic(14); persistLinks();
+  renderPairSheet(); renderExIndexBar(); refreshRestChips();
+  showToast("Vuelto a la rutina");
 }
 // Alternar dos compuestos pesados a 45 s no es optimizar: el que falla es la
 // fatiga general, no el músculo. No se impide, se avisa.
@@ -3431,9 +3467,12 @@ function renderPairSheet() {
   const filas = cands.map(c => {
     const sel = mio.includes(c);
     const warn = ambosPesados(ex, c) ? '<span class="pair-warn">pesado</span>' : "";
+    // Marcar cuál es el de la rutina: así, al desmarcarlo, se sabe cuál
+    // había que volver a poner.
+    const ruta = esDeRutina(currentDay, ex, c) ? '<span class="pair-rut">rutina</span>' : "";
     return `<button type="button" class="pair-opt${sel ? " sel" : ""}" onclick="toggleSel('${c.replace(/'/g, "\\'")}')" aria-pressed="${sel}">`
       + `<span class="pair-mark">${CHECK_SVG}</span>`
-      + `<span class="pair-nm">${c}</span>`
+      + `<span class="pair-nm">${c}${ruta}</span>`
       + `<span class="pair-n">${getSeries(currentDay, c)} ser${warn}</span></button>`;
   }).join("");
   const seg = descansoDe(currentDay, ex);
@@ -3443,6 +3482,7 @@ function renderPairSheet() {
   sh.innerHTML = `<div class="pair-grab"></div><div class="pair-title">${ex}</div>`
     + `<div class="pair-sub" id="pair-sub">${sub}</div>`
     + `<div class="pair-list">${filas || '<div class="pair-sub">Ningún otro ejercicio de hoy cuadra en series con éste.</div>'}</div>`
+    + (hayCambiosHoy() ? `<button type="button" class="pair-reset" onclick="restablecerRutina()">Volver a la rutina de hoy</button>` : "")
     + `<button type="button" class="pair-done" onclick="cerrarPairPanel()">Listo</button>`;
 }
 // Marca o desmarca un compañero. Al desmarcar se aísla ese ejercicio: se
