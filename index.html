@@ -2311,11 +2311,16 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
   border-radius: 0;
 }
 .sett-group::after { display: none; }
+/* El cuerpo plegado mide cero de alto, pero su borde se seguia pintando y
+   asomaba como una raya bajo el boton. El borde solo existe al abrirse. */
 .sett-group .sett-group-body > div {
   background: #000;
+  border: none;
+  border-radius: 0 0 var(--r-sm) var(--r-sm);
+}
+.sett-group.open .sett-group-body > div {
   border: 1px solid rgba(255,255,255,0.13);
   border-top: none;
-  border-radius: 0 0 var(--r-sm) var(--r-sm);
 }
 </style>
 </head>
