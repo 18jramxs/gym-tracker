@@ -2620,8 +2620,8 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
         <button onclick="changeActMonth(1)" style="background:none;border:none;color:var(--text-2);font-size:22px;cursor:pointer;line-height:1;padding:0;">›</button>
       </div>
       <div style="display:flex;gap:10px;">
-        <span style="font-size:9px;color:var(--text-3);display:flex;align-items:center;gap:4px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;"><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--green);"></span>Entreno</span>
-        <span style="font-size:9px;color:var(--text-3);display:flex;align-items:center;gap:4px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;"><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--red);"></span>Descanso</span>
+        <span style="font-size:9px;color:var(--text-3);display:flex;align-items:center;gap:4px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;"><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--red);"></span>Entreno</span>
+        <span style="font-size:9px;color:var(--text-3);display:flex;align-items:center;gap:4px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;"><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:rgba(255,255,255,0.82);"></span>Descanso</span>
       </div>
     </div>
     <div style="display:grid;grid-template-columns:repeat(7,30px);gap:5px;justify-content:center;margin-bottom:6px;">
@@ -3494,7 +3494,7 @@ function renderPairSheet() {
     return `<button type="button" class="pair-opt${sel ? " sel" : ""}" onclick="toggleSel('${c.replace(/'/g, "\\'")}')" aria-pressed="${sel}">`
       + `<span class="pair-mark">${CHECK_SVG}</span>`
       + `<span class="pair-nm">${c}${ruta}</span>`
-      + `<span class="pair-n">${getSeries(currentDay, c)} ser${warn}</span></button>`;
+      + `<span class="pair-n">${getSeries(currentDay, c)} series${warn}</span></button>`;
   }).join("");
   const seg = descansoDe(currentDay, ex);
   const sub = mio.length
