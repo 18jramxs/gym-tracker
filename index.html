@@ -2304,6 +2304,11 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
 .sett-group {
   background: none; border: none; box-shadow: none;
   backdrop-filter: none; -webkit-backdrop-filter: none;
+  /* El grupo heredaba el recorte de .card: overflow hidden con radio 20.
+     Como el boton de dentro va a 14, esa curva mas abierta le comia las
+     esquinas y se veian cortadas. Ya no hay caja que recortar. */
+  overflow: visible;
+  border-radius: 0;
 }
 .sett-group::after { display: none; }
 .sett-group .sett-group-body > div {
