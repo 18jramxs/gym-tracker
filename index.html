@@ -745,8 +745,9 @@ body::after {
   position: absolute; top: 2px; left: 2px; width: 19px; height: 19px; border-radius: 50%;
   background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.35);
   backdrop-filter: blur(8px) saturate(160%); -webkit-backdrop-filter: blur(8px) saturate(160%);
-  /* Centro para el interruptor de progresion (su estado "sin elegir"). */
-  transform: translateX(12.5px);
+  /* Ya no hay posicion central: el interruptor de progresion perdio su
+     tercer estado y nace en "mantener", a la izquierda. */
+  transform: translateX(0);
   transition: transform 0.32s var(--ease-spring, cubic-bezier(0.34,1.56,0.64,1)), background 0.25s ease, box-shadow 0.25s ease;
 }
 .prog-switch.state-eq { background: rgba(255,214,10,0.14); border-color: rgba(255,214,10,0.35); }
@@ -3160,7 +3161,7 @@ const SERIES = {
   // El EMOM no va por series — 1 es solo el valor que hace que la tarjeta y el
   // resumen de "entreno completo" tengan un número coherente (ver exSets).
   miercoles:{"DOMINADAS":1,"EXTENSIÓN OVERHEAD":4,"ABS":4,"PUSHDOWN":4,"CURL INVERTIDO":4,"CURL MUÑECA":4},
-  jueves:{"PRESS INCLINADO":4,"CURL PREDICADOR":3,"EXTENSIÓN POSTERIOR":3,"CURL POLEA":1,"PEC DECK":3,"ELEVACIONES LATERALES":2,"PRESS MILITAR":4,"CURL INCLINADO":3},
+  jueves:{"PRESS INCLINADO":4,"CURL PREDICADOR":3,"EXTENSIÓN POSTERIOR":3,"CURL POLEA":3,"PEC DECK":3,"ELEVACIONES LATERALES":2,"PRESS MILITAR":4,"CURL INCLINADO":3},
   viernes:{"DOMINADAS":4,"REMO HAMMER":4,"PULLOVER":4,"EXTENSIÓN OVERHEAD":4,"ABS":4,"PUSHDOWN":4,"CURL INVERTIDO":4,"CURL MUÑECA":4},
   sabado:{"PRENSA HORIZONTAL":4,"SLDL":3,"EXTENSIÓN CUÁDRICEPS":3,"CURL FEMORAL":4,"SÓLEO":4,"HIP THRUST":4,"GEMELO":4}
 };
@@ -4271,7 +4272,7 @@ function buildExerciseCard(ex) {
       return buildDominadasNormalCard(ex);
     }
   }
-  if (!sState[ex]) sState[ex] = { peso: "", series: "", done: false, prog: null };
+  if (!sState[ex]) sState[ex] = { peso: "", series: "", done: false, prog: "eq" };
   if (sChecks[ex] === undefined) sChecks[ex] = 0;
   return buildNormalExerciseCard(ex);
 }
@@ -4312,6 +4313,7 @@ function buildNormalExerciseCard(ex) {
     }).join("");
   }
   const id = safeId(ex), total = getSeries(currentDay, ex), done = sChecks[ex] >= total || sState[ex].done, checked = sChecks[ex] || 0;
+  if (!sState[ex].prog) sState[ex].prog = "eq";   // sesiones anteriores al cambio
   const progAria = sState[ex].prog === "up" ? "Progresión: subir peso. Toca para cambiar a mantener." : "Progresión: mantener peso. Toca para cambiar a subir.";
   const progLeft = canProg ? `<button type="button" class="prog-switch-hit" onclick="toggleProg('${ex}')" aria-label="${progAria}"><span class="prog-switch${sState[ex].prog==="eq"?" state-eq":""}${sState[ex].prog==="up"?" state-up":""}"><span class="switch-thumb"></span></span><span class="prog-sign${sState[ex].prog?" set":""}" id="ps-${id}">${progSign(sState[ex].prog)}</span></button>` : "";
   const equivTxt = pesoEquivKgText(ex);
@@ -4843,7 +4845,7 @@ function updateSt(inp) {
 // todavía sin decidir. Sin texto al lado el control no se entendía.
 function progSign(p) { return p === "up" ? "↑" : p === "eq" ? "=" : "–"; }
 function toggleProg(ex) {
-  if (!sState[ex]) sState[ex] = { peso: "", series: "", done: false, prog: null };
+  if (!sState[ex]) sState[ex] = { peso: "", series: "", done: false, prog: "eq" };
   sState[ex].prog = sState[ex].prog === "eq" ? "up" : "eq";
   haptic(8);
   const card = document.getElementById(safeId(ex));
