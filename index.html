@@ -2361,6 +2361,27 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
 }
 .fisico-card > .sec-body > * { overflow: hidden; min-height: 0; }
 .fisico-card.open > .sec-body { grid-template-rows: 1fr; }
+
+/* —— Pestanas de las graficas de Evolucion ——
+   Antes eran cinco puntos ciegos: habia que deslizar para descubrir que
+   grafica venia. Con el nombre delante se salta directo a la que interesa. */
+.chart-tabs {
+  display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+  padding: 0 16px 10px; -webkit-overflow-scrolling: touch;
+}
+.chart-tabs::-webkit-scrollbar { display: none; }
+.chart-tab {
+  flex-shrink: 0; cursor: pointer;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  color: var(--text-2);
+  font-family: inherit; font-size: 12px; font-weight: 600;
+  padding: 7px 14px;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.chart-tab.active { background: #fff; color: #000; border-color: #fff; }
 </style>
 </head>
 
@@ -2709,16 +2730,17 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
   <div class="fisico-card" style="overflow:hidden;">
     <div class="sec-hdr" style="padding-bottom:8px;">
       <div class="sec-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><polyline points="4 18 9 13 13 16 20 7"/></svg></div>
-      <div style="flex:1"><div class="sec-title">Evolución</div><div class="sec-sub">Desliza entre gráficas</div></div>
-      <div style="display:flex;gap:6px;" id="chart-dots">
-        <div class="corpo-dot active" onclick="goChart(0)"></div>
-        <div class="corpo-dot" onclick="goChart(1)"></div>
-        <div class="corpo-dot" onclick="goChart(2)"></div>
-        <div class="corpo-dot" onclick="goChart(3)"></div>
-        <div class="corpo-dot" onclick="goChart(4)"></div>
-      </div>
+      <div style="flex:1"><div class="sec-title">Evolución</div><div class="sec-sub">Peso, grasa y medidas</div></div>
+
     </div>
-    <div style="padding:0 16px 8px;">
+    <div class="chart-tabs" id="chart-tabs">
+      <button class="chart-tab active" onclick="goChart(0)">Peso</button>
+      <button class="chart-tab" onclick="goChart(1)">Grasa</button>
+      <button class="chart-tab" onclick="goChart(2)">Composición</button>
+      <button class="chart-tab" onclick="goChart(3)">Medidas</button>
+      <button class="chart-tab" onclick="goChart(4)">Semanas</button>
+    </div>
+    <div style="padding:0 16px 8px;" id="fisico-period-wrap">
       <div class="pill-row" id="fisico-period-row">
         <button class="pill" onclick="setFisicoPeriod('semana',this)">Semana</button>
         <button class="pill active" onclick="setFisicoPeriod('mes',this)">Mes</button>
@@ -2727,11 +2749,7 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
       </div>
     </div>
     <div id="chart-carousel" style="display:flex;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;" onscroll="onChartScroll()">
-      <div class="corpo-slide" style="scroll-snap-align:start;min-width:100%;width:100%;box-sizing:border-box;padding:0 16px 16px;"><div class="chart-lbl">Composición corporal</div><canvas id="comp-chart" height="160"></canvas><div class="comp-summary" id="comp-summary" style="display:none"></div></div>
-      <div class="corpo-slide" style="scroll-snap-align:start;min-width:100%;width:100%;box-sizing:border-box;padding:0 16px 16px;"><div class="chart-lbl">Semana a semana</div><div class="week-chips" id="week-chips"></div><div id="week-detail"></div></div>
-      <div class="corpo-slide" style="scroll-snap-align:start;min-width:100%;width:100%;box-sizing:border-box;padding:0 16px 16px;"><div class="chart-lbl">Peso corporal (kg)</div><canvas id="peso-chart" height="160"></canvas></div>
-      <div class="corpo-slide" style="scroll-snap-align:start;min-width:100%;width:100%;box-sizing:border-box;padding:0 16px 16px;"><div class="chart-lbl">% Grasa corporal</div><canvas id="bf-chart" height="160"></canvas></div>
-      <div class="corpo-slide" style="scroll-snap-align:start;min-width:100%;width:100%;box-sizing:border-box;padding:0 16px 16px;"><div class="chart-lbl">Medidas corporales (cm)</div><select class="medida-select" id="med-chart-sel" onchange="renderMedidasChart()"><option value="cintura:estrecha">Cintura (estrecha)</option><option value="cintura:ombligo">Cintura (ombligo)</option><option value="cadera">Cadera</option><option value="pecho">Pecho</option><option value="brazo:relajado">Brazo (relajado)</option><option value="brazo:contraido">Brazo (contraído)</option><option value="antebrazo">Antebrazo</option><option value="muneca">Muñeca</option><option value="muslo">Muslo</option></select><canvas id="med-chart" height="160"></canvas></div>
+      <div class="corpo-slide" style="scroll-snap-align:start;min-width:100%;width:100%;box-sizing:border-box;padding:0 16px 16px;"><div class="chart-lbl">Peso corporal (kg)</div><canvas id="peso-chart" height="160"></canvas></div><div class="corpo-slide" style="scroll-snap-align:start;min-width:100%;width:100%;box-sizing:border-box;padding:0 16px 16px;"><div class="chart-lbl">% Grasa corporal</div><canvas id="bf-chart" height="160"></canvas></div><div class="corpo-slide" style="scroll-snap-align:start;min-width:100%;width:100%;box-sizing:border-box;padding:0 16px 16px;"><div class="chart-lbl">Composición corporal</div><canvas id="comp-chart" height="160"></canvas><div class="comp-summary" id="comp-summary" style="display:none"></div></div><div class="corpo-slide" style="scroll-snap-align:start;min-width:100%;width:100%;box-sizing:border-box;padding:0 16px 16px;"><div class="chart-lbl">Medidas corporales (cm)</div><select class="medida-select" id="med-chart-sel" onchange="renderMedidasChart()"><option value="cintura:estrecha">Cintura (estrecha)</option><option value="cintura:ombligo">Cintura (ombligo)</option><option value="cadera">Cadera</option><option value="pecho">Pecho</option><option value="brazo:relajado">Brazo (relajado)</option><option value="brazo:contraido">Brazo (contraído)</option><option value="antebrazo">Antebrazo</option><option value="muneca">Muñeca</option><option value="muslo">Muslo</option></select><canvas id="med-chart" height="160"></canvas></div><div class="corpo-slide" style="scroll-snap-align:start;min-width:100%;width:100%;box-sizing:border-box;padding:0 16px 16px;"><div class="chart-lbl">Semana a semana</div><div class="week-chips" id="week-chips"></div><div id="week-detail"></div></div>
     </div>
   </div>
 </div>
@@ -6791,7 +6809,16 @@ function onCorpoScroll() { const c = document.getElementById("corpo-carousel"); 
 function updCorpoDots(idx) { document.querySelectorAll("#corpo-dots .corpo-dot").forEach((d, i) => d.classList.toggle("active", i === idx)); }
 function goChart(idx) { const c = document.getElementById("chart-carousel"); c.scrollTo({ left: c.offsetWidth * idx, behavior: "smooth" }); updChartDots(idx); }
 function onChartScroll() { const c = document.getElementById("chart-carousel"); updChartDots(Math.round(c.scrollLeft / c.offsetWidth)); }
-function updChartDots(idx) { document.querySelectorAll("#chart-dots .corpo-dot").forEach((d, i) => d.classList.toggle("active", i === idx)); }
+function updChartDots(idx) {
+  document.querySelectorAll("#chart-tabs .chart-tab").forEach((t, i) => t.classList.toggle("active", i === idx));
+  // La vista por semanas se calcula sobre la etapa y no mira el selector de
+  // periodo, asi que alli se esconde en vez de quedarse marcando un "Mes"
+  // que no se aplica a lo que se esta viendo.
+  const per = document.getElementById("fisico-period-wrap");
+  if (per) per.style.display = (idx === 4) ? "none" : "";
+  const tab = document.querySelectorAll("#chart-tabs .chart-tab")[idx];
+  if (tab) tab.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
+}
 
 // ─── SCREENS ────────────────────────────────────────────────────
 function updateNavIndicator(btn) {
