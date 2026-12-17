@@ -3144,7 +3144,7 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
    ============================================================ */
 
 // ─── VERSIÓN Y BACKUPS ───────────────────────────────────────────
-const APP_VERSION = 38;
+const APP_VERSION = 39;
 // Cuándo se actualizó ESTA instalación. Antes era una constante que había
 // que tocar a mano en cada subida; se quedaba pillada en cuanto a uno se le
 // olvidaba. Ahora se marca sola: al arrancar con una APP_VERSION distinta a
@@ -3438,9 +3438,11 @@ function candidatosPara(day, ex) {
     const b = bloqueDe(day, o);
     if (b && !mio.includes(o)) return false;
     if (deRutina.has(o)) return true;
-    // Alternar dos del mismo grupo no da descanso a nada: el músculo pasa de
-    // descansar lo suyo a descansar 45 s. Pullover con remo no es alternar.
+    // Criterio de Jose: alternar antagonistas sí, agonistas no. Dos del mismo
+    // grupo son agonistas, así que fuera — el músculo pasaría de descansar lo
+    // suyo a descansar 45 s.
     if (MUSCLE[o] && MUSCLE[ex] && MUSCLE[o] === MUSCLE[ex]) return false;
+    if (sonAgonistas(ex, o)) return false;
     return Math.abs(getSeries(day, o) - n) <= 1;
   });
 }
@@ -3455,6 +3457,11 @@ function restablecerRutina() {
   renderPairSheet(); renderExIndexBar(); refreshRestChips();
   showToast("Vuelto a la rutina");
 }
+// Pares agonistas que el mapa de grupos no detecta porque los separa en dos
+// etiquetas: sóleo y gemelo hacen los dos flexión plantar y tiran del mismo
+// tendón de Aquiles, así que alternarlos no descansa la pantorrilla.
+const AGONISTAS = [["SÓLEO", "GEMELO"]];
+function sonAgonistas(a, b) { return AGONISTAS.some(([x, y]) => (x === a && y === b) || (x === b && y === a)); }
 // Alternar dos compuestos pesados a 45 s no es optimizar: el que falla es la
 // fatiga general, no el músculo. No se impide, se avisa.
 function ambosPesados(a, b) { return DESCANSO_SUELTO[a] === 180 && DESCANSO_SUELTO[b] === 180; }
