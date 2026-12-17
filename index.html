@@ -954,13 +954,13 @@ body::after {
   position: relative;
 }
 .act-day:active { transform: scale(0.88); }
-.act-day.trained { background: var(--green); color: rgba(0,0,0,0.55); box-shadow: 0 2px 8px rgba(182,255,46,0.3); }
-.act-day.rest    { background: rgba(255,69,58,0.78); color: rgba(255,255,255,0.7); box-shadow: 0 2px 8px rgba(255,69,58,0.25); }
+.act-day.trained { background: var(--red); color: #fff; box-shadow: 0 2px 8px rgba(255,69,58,0.28); }
+.act-day.rest    { background: rgba(255,255,255,0.82); color: rgba(0,0,0,0.6); box-shadow: 0 2px 8px rgba(255,255,255,0.14); }
 .act-day.trained::after, .act-day.rest::after {
   content: ""; position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%);
 }
-.act-day.trained::after { width: 4px; height: 4px; border-radius: 50%; background: rgba(0,0,0,0.55); }
-.act-day.rest::after { width: 8px; height: 2px; border-radius: 1px; background: rgba(255,255,255,0.7); }
+.act-day.trained::after { width: 4px; height: 4px; border-radius: 50%; background: rgba(255,255,255,0.85); }
+.act-day.rest::after { width: 8px; height: 2px; border-radius: 1px; background: rgba(0,0,0,0.55); }
 .act-day.future  { background: rgba(255,255,255,0.025); cursor: default; color: rgba(255,255,255,0.12); }
 .act-day.no-etapa { background: rgba(255,255,255,0.025); cursor: default; color: rgba(255,255,255,0.22); }
 .act-day.empty   { background: transparent; cursor: default; pointer-events: none; }
@@ -1321,7 +1321,8 @@ body::after {
 
 /* —— TOAST ————————————————————————————————— */
 .toast {
-  position: fixed; bottom: 92px; left: 50%;
+  /* 18px de la barra + su alto + env() de la franja inferior + aire. */
+  position: fixed; bottom: calc(112px + env(safe-area-inset-bottom, 0px)); left: 50%;
   transform: translateX(-50%) translateY(14px);
   background: rgba(20,20,26,0.94);
   backdrop-filter: var(--glass-strong);
@@ -1369,7 +1370,7 @@ body::after {
   animation: scPulse 0.9s cubic-bezier(0.22,1,0.36,1) forwards;
 }
 @keyframes scPulse { from { transform: scale(0.3); opacity: 0.9; } to { transform: scale(22); opacity: 0; } }
-.empty-state { text-align: center; color: var(--text-3); padding: 48px 16px; font-size: 14px; font-family: var(--font-mono); display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.empty-state { text-align: center; color: var(--text-3); padding: 48px 16px; font-size: 16px; font-family: var(--font-disp); text-transform: uppercase; letter-spacing: 0.8px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .mv-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 @keyframes emptyBreathe { 0%, 100% { opacity: 0.5; transform: scale(1); } 50% { opacity: 0.85; transform: scale(1.05); } }
 .empty-glyph { color: var(--text-3); animation: emptyBreathe 3.4s ease-in-out infinite; }
@@ -2278,10 +2279,13 @@ input:focus, select:focus, textarea:focus {
 button.sett-group-title {
   display: flex; align-items: center; justify-content: space-between;
   width: 100%; cursor: pointer; text-align: left;
-  background: #0e0e0e;
-  border: 1px solid rgba(255,255,255,0.13);
-  border-radius: var(--r-sm);
-  color: var(--hdr-ink);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  backdrop-filter: var(--glass);
+  -webkit-backdrop-filter: var(--glass);
+  box-shadow: var(--shadow-card);
+  color: var(--text);
   font-family: var(--font-disp);
   font-size: 17px; font-weight: 400;
   letter-spacing: 0.6px; text-transform: uppercase;
@@ -2291,6 +2295,7 @@ button.sett-group-title {
 }
 button.sett-group-title[aria-expanded="true"] {
   border-bottom-left-radius: 0; border-bottom-right-radius: 0;
+  border-bottom-color: transparent;
 }
 button.sett-group-title .sett-chev {
   font-size: 17px; color: var(--text-3); line-height: 1;
@@ -2316,12 +2321,14 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
 /* El cuerpo plegado mide cero de alto, pero su borde se seguia pintando y
    asomaba como una raya bajo el boton. El borde solo existe al abrirse. */
 .sett-group .sett-group-body > div {
-  background: #000;
+  background: var(--bg-card);
+  backdrop-filter: var(--glass);
+  -webkit-backdrop-filter: var(--glass);
   border: none;
-  border-radius: 0 0 var(--r-sm) var(--r-sm);
+  border-radius: 0 0 var(--r) var(--r);
 }
 .sett-group.open .sett-group-body > div {
-  border: 1px solid rgba(255,255,255,0.13);
+  border: 1px solid var(--border);
   border-top: none;
 }
 
@@ -2334,6 +2341,26 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
   letter-spacing: 0.6px;
   text-transform: uppercase;
 }
+
+/* —— Tarjetas de Fisico plegables ——
+   Mismo trato que Ajustes: la cabecera es el boton y el cuerpo se abre al
+   pulsarlo. Desplegadas todas a la vez, Fisico era un scroll de casi dos
+   pantallas en el que habia que buscar. */
+.fisico-card > .sec-hdr {
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+  display: flex; align-items: center; gap: 12px;
+}
+.fisico-card > .sec-hdr .sec-chev {
+  margin-left: auto; font-size: 17px; color: var(--text-3); line-height: 1;
+  transition: transform 0.3s cubic-bezier(0.32,0.72,0.24,1);
+}
+.fisico-card.open > .sec-hdr .sec-chev { transform: rotate(90deg); }
+.fisico-card > .sec-body {
+  display: grid; grid-template-rows: 0fr;
+  transition: grid-template-rows 0.34s cubic-bezier(0.32,0.72,0.24,1);
+}
+.fisico-card > .sec-body > * { overflow: hidden; min-height: 0; }
+.fisico-card.open > .sec-body { grid-template-rows: 1fr; }
 </style>
 </head>
 
@@ -2587,7 +2614,7 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
 
   <div class="fisico-card">
     <div class="sec-hdr">
-      <div class="sec-icon" style="background:rgba(255,69,58,0.08);border-color:rgba(255,69,58,0.22)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--red)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div>
+      <div class="sec-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div>
       <div><div class="sec-title">Calorías</div><div class="sec-sub">Registro diario</div></div>
     </div>
     <div class="sec-body">
@@ -2628,7 +2655,7 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
 
   <div class="fisico-card" style="overflow:hidden;">
     <div class="sec-hdr" style="padding-bottom:8px;">
-      <div class="sec-icon" ><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="7" r="3"/><path d="M5 21v-2a7 7 0 0114 0v2"/></svg></div>
+      <div class="sec-icon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="7" r="3"/><path d="M5 21v-2a7 7 0 0114 0v2"/></svg></div>
       <div style="flex:1"><div class="sec-title">Datos corporales</div><div class="sec-sub">Desliza para cambiar</div></div>
       <div style="display:flex;gap:6px;" id="corpo-dots">
         <div class="corpo-dot active" onclick="goCorpo(0)"></div>
@@ -3990,6 +4017,45 @@ function setupSettGroups() {
     btn.addEventListener("click", () => {
       const abierto = grupo.classList.toggle("open");
       btn.setAttribute("aria-expanded", abierto ? "true" : "false");
+      haptic(8);
+    });
+  });
+}
+
+// Las tarjetas de Fisico se pliegan como las secciones de Ajustes. El
+// cuerpo se envuelve en un contenedor propio porque la animacion de
+// grid-template-rows necesita un unico hijo al que recortar.
+function setupFisicoCards() {
+  // Solo las de la pantalla Fisico: la tarjeta de Dominadas tambien lleva
+  // la clase .fisico-card pero vive en Entreno y no se pliega.
+  document.querySelectorAll("#screen-fisico .fisico-card").forEach(card => {
+    const hdr = card.querySelector(":scope > .sec-hdr");
+    if (!hdr || hdr.querySelector(".sec-chev")) return;            // ya montado
+    // Un par de tarjetas no traen .sec-body: se les crea envolviendo lo que
+    // haya debajo de la cabecera.
+    let body = card.querySelector(":scope > .sec-body");
+    if (!body) {
+      body = document.createElement("div");
+      body.className = "sec-body";
+      const resto = [...card.children].filter(el => el !== hdr);
+      resto.forEach(el => body.appendChild(el));
+      card.appendChild(body);
+    }
+    const chev = document.createElement("span");
+    chev.className = "sec-chev"; chev.textContent = "›";
+    hdr.appendChild(chev);
+    if (body.children.length !== 1 || !body.firstElementChild.classList.contains("sec-body-in")) {
+      const caja = document.createElement("div");
+      caja.className = "sec-body-in";
+      while (body.firstChild) caja.appendChild(body.firstChild);
+      body.appendChild(caja);
+    }
+    hdr.setAttribute("role", "button");
+    hdr.setAttribute("tabindex", "0");
+    hdr.setAttribute("aria-expanded", "false");
+    hdr.addEventListener("click", () => {
+      const abierto = card.classList.toggle("open");
+      hdr.setAttribute("aria-expanded", abierto ? "true" : "false");
       haptic(8);
     });
   });
@@ -7500,6 +7566,7 @@ if (!localStorage.getItem("gt_backup_antes_autoguardado")) {
 }
 runProgrammedResets();
 setupSettGroups();
+setupFisicoCards();
 migrateLegacyDraft();
 pruneOldDrafts();
 migrateExerciseData();
