@@ -2276,10 +2276,10 @@ input:focus, select:focus, textarea:focus {
 button.sett-group-title {
   display: flex; align-items: center; justify-content: space-between;
   width: 100%; cursor: pointer; text-align: left;
-  background: rgba(255,255,255,0.04);
-  border: 1px solid var(--border);
+  background: var(--hdr-bg);
+  border: 1px solid var(--card-line);
   border-radius: var(--r-sm);
-  color: var(--text);
+  color: var(--hdr-ink);
   font-family: var(--font-disp);
   font-size: 17px; font-weight: 400;
   letter-spacing: 0.6px; text-transform: uppercase;
@@ -2288,8 +2288,6 @@ button.sett-group-title {
   transition: background 0.22s ease, border-color 0.22s ease;
 }
 button.sett-group-title[aria-expanded="true"] {
-  background: rgba(255,255,255,0.07);
-  border-color: var(--border-3, rgba(255,255,255,0.18));
   border-bottom-left-radius: 0; border-bottom-right-radius: 0;
 }
 button.sett-group-title .sett-chev {
@@ -2309,8 +2307,8 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
 }
 .sett-group::after { display: none; }
 .sett-group .sett-group-body > div {
-  background: var(--bg-card-solid);
-  border: 1px solid var(--border);
+  background: var(--card-bg);
+  border: 1px solid var(--card-line);
   border-top: none;
   border-radius: 0 0 var(--r-sm) var(--r-sm);
 }
