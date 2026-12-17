@@ -2099,8 +2099,8 @@ input:focus, select:focus, textarea:focus {
   content: ""; position: absolute; top: 0; left: 22%; right: 22%; height: 2px; border-radius: 2px;
   background: var(--text-3); opacity: 0.3;
 }
-.pstat.grasa::before { background: #ffd60a; opacity: 0.6; }
-.pstat.magra::before { background: #ef4444; opacity: 0.6; }
+.pstat.grasa::before { background: #fff; opacity: 0.45; }
+.pstat.magra::before { background: #fff; opacity: 0.3; }
 .pstat-v { font-family: var(--font-disp); font-size: 25px; letter-spacing: -0.5px; line-height: 1; color: var(--text); }
 .pstat-v small { font-size: 12px; font-family: var(--font-mono); color: var(--text-3); margin-left: 2px; letter-spacing: 0; }
 .pstat-l {
@@ -2120,19 +2120,20 @@ input:focus, select:focus, textarea:focus {
 
 /* ═══ Perfil — colores vivos + neón respirante ═════════════════ */
 .pstat-v { font-weight: 400; }
-.pstat.grasa .pstat-v { color: #ffe14d; }
-.pstat.magra .pstat-v { color: #ff6b6b; }
-.pstat.grasa::before { box-shadow: 0 0 10px #ffd60a; }
-.pstat.magra::before { box-shadow: 0 0 10px #ef4444; }
+.pstat.grasa .pstat-v { color: var(--text); }
+.pstat.magra .pstat-v { color: var(--text); }
+.pstat.grasa::before { box-shadow: none; }
+.pstat.magra::before { box-shadow: none; }
 /* Profile card subtle aurora accent */
 .profile-card::before {
   content: ""; position: absolute; inset: 0; border-radius: inherit;
   background:
     radial-gradient(120px 80px at 18% 0%, rgba(255,255,255,0.096), transparent 70%),
-    radial-gradient(140px 90px at 95% 100%, rgba(255,214,10,0.10), transparent 70%);
+    radial-gradient(140px 90px at 95% 100%, rgba(255,255,255,0.05), transparent 70%);
   pointer-events: none; z-index: 0; opacity: 0.85;
 }
 .profile-card > * { position: relative; z-index: 1; }
+.profile-card > .profile-ghost { position: absolute; }
 /* ═══ Acentos generales ══════════════════════ */
 /* Day chip selected: soft white lift */
 .day-btn.selected {
@@ -2321,6 +2322,16 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
 .sett-group.open .sett-group-body > div {
   border: 1px solid rgba(255,255,255,0.13);
   border-top: none;
+}
+
+/* Los titulos de tarjeta hablan el mismo idioma que las cabeceras de
+   ejercicio, los botones de dia y las secciones de Ajustes. */
+.sec-title, .profile-name {
+  font-family: var(--font-disp);
+  font-weight: 400;
+  font-size: 18px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
 }
 </style>
 </head>
@@ -2559,7 +2570,7 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
 
   <div class="fisico-card">
     <div class="sec-hdr">
-      <div class="sec-icon" style="background:rgba(255,107,0,0.08);border-color:rgba(255,107,0,0.22)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--orange)" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
+      <div class="sec-icon" ><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
       <div><div class="sec-title">Macros</div><div class="sec-sub">Objetivo diario</div></div>
     </div>
     <div class="sec-body">
