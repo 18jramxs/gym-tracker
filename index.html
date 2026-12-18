@@ -3163,6 +3163,20 @@ const APP_VERSION = 41;
 // olvidaba. Ahora se marca sola: al arrancar con una APP_VERSION distinta a
 // la guardada. Además es el dato útil de verdad —desde cuándo el móvil
 // tiene la versión nueva— y no cuándo se publicó.
+// Pide al navegador que NO borre estos datos cuando ande justo de espacio.
+// Sin esto, el almacenamiento es "de usar y tirar" y el sistema puede
+// vaciarlo sin avisar: se perderían los entrenos. Se concede sola en una app
+// instalada en la pantalla de inicio. Si la deniegan no pasa nada — el aviso
+// de backup cada 7 días sigue siendo la red de verdad —, por eso no se
+// enseña ningún mensaje.
+function pedirAlmacenamientoPersistente() {
+  try {
+    if (!navigator.storage || !navigator.storage.persist) return;
+    navigator.storage.persisted()
+      .then(ya => { if (!ya) return navigator.storage.persist(); })
+      .catch(() => {});
+  } catch {}
+}
 function marcarActualizacion() {
   try {
     const prev = localStorage.getItem("gt_app_ver");
@@ -3532,6 +3546,7 @@ function renderPairSheet() {
 // sigue unido.
 function toggleSel(otro) {
   const ex = pairSheetEx; if (!ex) return;
+  if (candidatosPara(currentDay, ex).indexOf(otro) < 0) return;
   const mio = bloqueDe(currentDay, ex) || [];
   if (mio.includes(otro)) {
     sManual = sManual.filter(([x, y]) => x !== otro && y !== otro);
@@ -7961,6 +7976,7 @@ if (!localStorage.getItem("gt_backup_antes_autoguardado")) {
   localStorage.setItem("gt_backup_antes_autoguardado", "1");
 }
 marcarActualizacion();
+pedirAlmacenamientoPersistente();
 runProgrammedResets();
 setupSettGroups();
 setupFisicoCards();

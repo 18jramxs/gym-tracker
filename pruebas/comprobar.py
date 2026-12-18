@@ -1,0 +1,471 @@
+#!/usr/bin/env python3
+"""
+Comprobaciones de la app, para pasar ANTES de cada subida.
+
+    python3 pruebas/comprobar.py
+
+Abre la app en un navegador de verdad, pulsa botones y mira que todo siga
+en su sitio. Existe porque tres cosas (la tarjeta de dominadas, la leyenda
+del calendario y la hora de actualización) llegaron rotas al móvil sin que
+nadie se enterara: las tres eran efectos colaterales de cambios hechos en
+otra pantalla, y las tres se habrían visto aquí.
+
+Si algo sale FALLA, no se sube hasta arreglarlo.
+"""
+
+import asyncio
+import sys
+import time
+from pathlib import Path
+
+try:
+    from playwright.async_api import async_playwright
+except ImportError:
+    print("Falta Playwright:  pip install playwright && playwright install chromium")
+    sys.exit(2)
+
+APP = "file://" + str(Path(__file__).resolve().parent.parent / "index.html")
+
+fallos, pasadas = [], 0
+grupo_actual = ""
+
+
+def grupo(nombre):
+    global grupo_actual
+    grupo_actual = nombre
+    print(f"\n{nombre}")
+
+
+def ok(condicion, texto, detalle=""):
+    global pasadas
+    if condicion:
+        pasadas += 1
+        print(f"  ok    {texto}")
+    else:
+        fallos.append(f"{grupo_actual} · {texto}" + (f"  ({detalle})" if detalle else ""))
+        print(f"  FALLA {texto}" + (f"   → {detalle}" if detalle else ""))
+
+
+async def nueva_pagina(ctx, saltar_reinicio=True):
+    """El reinicio programado recarga la página en la primera visita y deja
+    a medias cualquier script; se marca como hecho salvo que se vaya a
+    probar precisamente eso."""
+    if saltar_reinicio:
+        await ctx.add_init_script(
+            "try{localStorage.setItem('gt_reset_pruebas_2026','x')}catch(e){}")
+    pg = await ctx.new_page()
+    errores = []
+    pg.on("pageerror", lambda e: errores.append(str(e)))
+    pg.on("console", lambda m: errores.append("consola: " + m.text) if m.type == "error" else None)
+    await pg.goto(APP)
+    await pg.wait_for_function("() => typeof currentDay !== 'undefined'", timeout=15000)
+    await pg.wait_for_timeout(1200)
+    return pg, errores
+
+
+# ───────────────────────────────────────────────────────────────────
+async def arranque(ctx):
+    grupo("ARRANQUE")
+    t0 = time.time()
+    pg, errs = await nueva_pagina(ctx)
+    ms = (time.time() - t0) * 1000
+    ok(not errs, "arranca sin errores de JavaScript", str(errs[:2]))
+    ok(ms < 5000, f"arranca en {ms:.0f} ms")
+    for pantalla in ["entreno", "rutina", "progreso", "fisico", "ajustes"]:
+        await pg.evaluate(f"showScreen('{pantalla}')")
+        await pg.wait_for_timeout(250)
+    ok(not errs, "las cinco pantallas abren sin errores", str(errs[:2]))
+    await pg.close()
+
+
+async def rutina(ctx):
+    grupo("RUTINA")
+    pg, errs = await nueva_pagina(ctx)
+    dias = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado"]
+    await pg.evaluate("showScreen('entreno')")
+    for d in dias:
+        await pg.evaluate(f"selectDay('{d}')")
+        await pg.wait_for_timeout(300)
+        n = await pg.evaluate("() => exsDelDia().length")
+        ok(n > 0, f"{d} carga sus ejercicios ({n})")
+    # 164 series es la cuenta de siempre y NO incluye el EMOM de dominadas
+    # del miércoles, que en SERIES figura como 1.
+    total = await pg.evaluate("""() => { let t=0; Object.keys(SERIES).forEach(d =>
+        Object.keys(SERIES[d]).forEach(e => t += SERIES[d][e])); return t; }""")
+    emom = await pg.evaluate("getSeries('miercoles','DOMINADAS')")
+    ok(total - emom == 164, f"el volumen semanal sigue en 164 series (hay {total - emom})")
+    por_dia = await pg.evaluate("""() => { const o={};
+        ["lunes","martes","miercoles","jueves","viernes","sabado"].forEach(d => {
+          o[d] = ROUTINE[d].reduce((a,e) => a + getSeries(d,e), 0); }); return o; }""")
+    esperado = {"lunes": 35, "martes": 26, "miercoles": 21,
+                "jueves": 25, "viernes": 32, "sabado": 26}
+    ok(por_dia == esperado, "y el reparto por día no ha cambiado", str(por_dia))
+    ok(not errs, "sin errores al recorrer la semana", str(errs[:2]))
+    await pg.close()
+
+
+async def bloques(ctx):
+    grupo("BLOQUES DE ALTERNANCIA")
+    pg, errs = await nueva_pagina(ctx)
+    await pg.evaluate("showScreen('entreno')")
+
+    # los bloques de la rutina se resuelven contra ROUTINE
+    esperados = {
+        "lunes": 2, "martes": 0, "miercoles": 1,
+        "jueves": 2, "viernes": 2, "sabado": 0,
+    }
+    for d, n in esperados.items():
+        hay = await pg.evaluate(f"() => bloquesEfectivos('{d}').length")
+        ok(hay == n, f"{d} tiene {n} bloque(s) de rutina", f"encontrados {hay}")
+
+    # agonistas fuera: ni mismo grupo ni los pares declarados a mano
+    malos = await pg.evaluate("""() => {
+      const out = [];
+      ["lunes","martes","miercoles","jueves","viernes","sabado"].forEach(d => {
+        ROUTINE[d].forEach(ex => candidatosPara(d, ex).forEach(o => {
+          const mismoGrupo = MUSCLE[o] && MUSCLE[ex] && MUSCLE[o] === MUSCLE[ex];
+          const deRutina = paresFijos(d).some(([x,y]) => (x===ex&&y===o)||(x===o&&y===ex));
+          if ((mismoGrupo && !deRutina) || sonAgonistas(ex, o)) out.push(d+": "+ex+" + "+o);
+        }));
+      });
+      return out;
+    }""")
+    ok(not malos, "no ofrece agonistas en ningún día", str(malos[:3]))
+
+    emom = await pg.evaluate("() => candidatosPara('miercoles','DOMINADAS').length")
+    ok(emom == 0, "el EMOM del miércoles no se empareja con nada")
+    ajeno = await pg.evaluate(
+        "() => candidatosPara('miercoles','EXTENSIÓN OVERHEAD').indexOf('DOMINADAS')")
+    ok(ajeno == -1, "ni aparece como candidato de otros")
+
+    # el par de antebrazo es antagonista: tiene que poder rehacerse
+    ante = await pg.evaluate("() => candidatosPara('viernes','CURL INVERTIDO')")
+    ok("CURL MUÑECA" in ante, "el par de antebrazo sigue disponible", str(ante))
+    ok(not errs, "sin errores", str(errs[:2]))
+    await pg.close()
+
+
+async def emparejar(ctx):
+    grupo("EMPAREJAR A MANO")
+    pg, errs = await nueva_pagina(ctx)
+    await pg.evaluate("showScreen('entreno'); selectDay('martes')")
+    await pg.wait_for_timeout(700)
+
+    ok(await pg.evaluate("descansoDe('martes','SÓLEO')") == 120,
+       "el sóleo suelto descansa 120 s")
+
+    await pg.evaluate("abrirPairPanel('SÓLEO')")
+    await pg.wait_for_timeout(600)
+    ok(await pg.evaluate("() => document.getElementById('pair-sheet').classList.contains('open')"),
+       "la hoja de emparejar sube")
+    n = await pg.evaluate("() => document.querySelectorAll('.pair-opt').length")
+    ok(n > 0, f"con {n} opciones")
+
+    # marcar dos: tiene que salir un trío
+    await pg.evaluate("toggleSel('HIP THRUST')")
+    await pg.wait_for_timeout(400)
+    ok(await pg.evaluate("descansoDe('martes','SÓLEO')") == 45,
+       "al marcar uno, los dos pasan a 45 s")
+    await pg.evaluate("toggleSel('PRENSA HORIZONTAL')")
+    await pg.wait_for_timeout(400)
+    comp = await pg.evaluate("() => companerosDe('martes','SÓLEO')")
+    ok(len(comp) == 2, "marcando dos sale un trío", str(comp))
+
+    # desmarcar aísla solo a ese
+    await pg.evaluate("toggleSel('PRENSA HORIZONTAL')")
+    await pg.wait_for_timeout(400)
+    ok(await pg.evaluate("() => companerosDe('martes','SÓLEO').join()") == "HIP THRUST",
+       "desmarcar uno deja el resto unido")
+
+    # lo escrito no se pierde al reordenar
+    await pg.evaluate("cerrarPairPanel()")
+    await pg.wait_for_timeout(600)
+    await pg.evaluate("""() => { const c=document.getElementById(safeId('SÓLEO'));
+        const i=c.querySelector("input[data-field='peso']"); i.value='77'; i.dispatchEvent(new Event('input')); }""")
+    await pg.wait_for_timeout(300)
+    await pg.evaluate("abrirPairPanel('SÓLEO'); toggleSel('CURL FEMORAL')")
+    await pg.wait_for_timeout(500)
+    await pg.evaluate("cerrarPairPanel()")
+    await pg.wait_for_timeout(600)
+    ok(str(await pg.evaluate("() => sState['SÓLEO'] && sState['SÓLEO'].peso")) == "77",
+       "un peso escrito sobrevive a emparejar y reordenar")
+
+    # persiste por fecha, no por día
+    await pg.reload()
+    # esperar a que la app esté lista, no un tiempo fijo: con más datos tarda
+    # más y la comprobación fallaba por la espera, no por la app
+    await pg.wait_for_function("() => typeof currentDay !== 'undefined'", timeout=15000)
+    await pg.wait_for_timeout(1200)
+    await pg.evaluate("showScreen('entreno'); selectDay('martes')")
+    await pg.wait_for_timeout(700)
+    ok("HIP THRUST" in await pg.evaluate("() => companerosDe('martes','SÓLEO')"),
+       "el emparejamiento sobrevive a recargar")
+    await pg.evaluate("selectDay('sabado')")
+    await pg.wait_for_timeout(600)
+    ok(await pg.evaluate("() => companerosDe('sabado','SÓLEO').length") == 0,
+       "y no se arrastra a otro día")
+
+    # no se puede colar un agonista aunque se intente a la fuerza
+    await pg.evaluate("selectDay('sabado')")
+    await pg.wait_for_timeout(600)
+    await pg.evaluate("abrirPairPanel('SÓLEO'); toggleSel('GEMELO')")
+    await pg.wait_for_timeout(400)
+    ok(await pg.evaluate("() => companerosDe('sabado','SÓLEO').length") == 0,
+       "no acepta emparejar con un agonista ni forzándolo")
+    await pg.evaluate("cerrarPairPanel()")
+    await pg.wait_for_timeout(400)
+
+    # romper un bloque de la rutina y restablecerlo
+    await pg.evaluate("selectDay('lunes')")
+    await pg.wait_for_timeout(600)
+    await pg.evaluate("abrirPairPanel('EXTENSIÓN POSTERIOR'); toggleSel('CURL POLEA')")
+    await pg.wait_for_timeout(500)
+    ok(await pg.evaluate("descansoDe('lunes','CURL POLEA')") == 120,
+       "se puede romper un bloque de la rutina")
+    ok(await pg.evaluate("() => !!document.querySelector('.pair-reset')"),
+       "aparece el botón de volver a la rutina")
+    await pg.evaluate("restablecerRutina()")
+    await pg.wait_for_timeout(500)
+    ok(await pg.evaluate("() => bloquesEfectivos('lunes').length") == 2,
+       "y lo devuelve entero")
+    await pg.evaluate("cerrarPairPanel()")
+    ok(not errs, "sin errores", str(errs[:2]))
+    await pg.close()
+
+
+async def descansos(ctx):
+    grupo("DESCANSOS")
+    pg, errs = await nueva_pagina(ctx)
+    await pg.evaluate("showScreen('entreno')")
+    casos = [
+        ("lunes", "REMO HAMMER", 180), ("lunes", "PEC DECK", 150),
+        ("lunes", "ABS", 120), ("lunes", "PULLOVER", 45),
+        ("viernes", "DOMINADAS", 180), ("martes", "HIP THRUST", 150),
+    ]
+    for d, ex, seg in casos:
+        v = await pg.evaluate(f"descansoDe('{d}','{ex}')")
+        ok(v == seg, f"{ex} ({d}) descansa {seg} s", f"da {v}")
+    # el EMOM no lleva dato de descanso
+    await pg.evaluate("selectDay('miercoles')")
+    await pg.wait_for_timeout(600)
+    chip = await pg.evaluate("() => !!document.getElementById('rest-'+safeId('DOMINADAS'))")
+    ok(not chip, "el EMOM del miércoles no enseña descanso")
+    ok(not errs, "sin errores", str(errs[:2]))
+    await pg.close()
+
+
+async def dominadas_sueltas(ctx):
+    grupo("DOMINADAS SUELTAS")
+    pg, errs = await nueva_pagina(ctx)
+    await pg.evaluate("showScreen('entreno')")
+    await pg.wait_for_timeout(500)
+
+    alto = lambda: pg.evaluate(
+        "() => Math.round(document.querySelector('#dom-extra-card .sec-body')"
+        ".firstElementChild.getBoundingClientRect().height)")
+    ok(await alto() == 0, "arranca plegada")
+    await pg.evaluate("toggleDomExtra()")
+    await pg.wait_for_timeout(700)
+    ok(await alto() > 60, "abre y deja ver el formulario entero")
+
+    await pg.fill("#dom-extra-input", "8")
+    await pg.click("#dom-extra-card .f-btn")
+    await pg.wait_for_timeout(700)
+    dentro = await pg.evaluate(
+        "() => document.getElementById('dom-extra-week').textContent.replace(/\\s+/g,' ').trim()")
+    cab = await pg.evaluate("() => document.getElementById('dom-extra-summary').textContent")
+    ok("8" in dentro and dentro.lower().startswith("hoy"), f"el botón Añadir funciona ({dentro})")
+    ok("semana" in cab, f"y la cabecera dice la semana ({cab})")
+    ok(dentro.replace(" ", "") != cab.replace(" ", ""), "los dos números no dicen lo mismo")
+
+    await pg.click("#dom-extra-card .sign-btn")
+    await pg.wait_for_timeout(300)
+    ok(await pg.input_value("#dom-extra-input") == "1", "el botón + suma")
+
+    alturas = await pg.evaluate(
+        """() => [...document.querySelectorAll('#dom-extra-card .f-row > *')]
+           .filter(e=>!e.classList.contains('sr-only'))
+           .map(e=>Math.round(e.getBoundingClientRect().height))""")
+    ok(len(set(alturas)) == 1, f"campo y botones a la misma altura {alturas}")
+    ok(not errs, "sin errores", str(errs[:2]))
+    await pg.close()
+
+
+async def bloqueo(ctx):
+    grupo("BLOQUEO DE EJERCICIO")
+    pg, errs = await nueva_pagina(ctx)
+    await pg.evaluate("showScreen('entreno'); selectDay('lunes')")
+    await pg.wait_for_timeout(700)
+    await pg.evaluate("toggleLock('REMO HAMMER')")
+    await pg.wait_for_timeout(500)
+    ok(await pg.evaluate("() => document.querySelectorAll('#ex-index-track .ex-index-seg.locked').length") == 1,
+       "cerrar un ejercicio pinta su segmento de rojo")
+    ok(await pg.evaluate("""() => { const c=document.getElementById(safeId('REMO HAMMER'));
+        return [...c.querySelectorAll('.ex-input')].every(i => i.disabled); }"""),
+       "y bloquea sus campos")
+    await pg.evaluate("toggleLock('REMO HAMMER')")
+    await pg.wait_for_timeout(500)
+    ok(await pg.evaluate("""() => { const c=document.getElementById(safeId('REMO HAMMER'));
+        return [...c.querySelectorAll('.ex-input')].every(i => !i.disabled); }"""),
+       "el punto vuelve a abrirlos")
+    ok(not errs, "sin errores", str(errs[:2]))
+    await pg.close()
+
+
+async def interfaz(ctx):
+    grupo("INTERFAZ")
+    pg, errs = await nueva_pagina(ctx)
+
+    # la leyenda del calendario tiene que decir lo mismo que las casillas
+    await pg.evaluate("showScreen('progreso')")
+    await pg.wait_for_timeout(800)
+    leg = await pg.evaluate("""() => [...document.querySelectorAll('span')]
+        .filter(s => /^(Entreno|Descanso)$/.test(s.textContent.trim()) && s.querySelector('span'))
+        .map(s => ({ t: s.textContent.trim(), c: getComputedStyle(s.querySelector('span')).backgroundColor }))""")
+    ok(any(x["t"] == "Entreno" and "69, 58" in x["c"] for x in leg), "Entreno en rojo en la leyenda", str(leg))
+    ok(any(x["t"] == "Descanso" and "255, 255, 255" in x["c"] for x in leg), "Descanso en blanco", str(leg))
+
+    # nada cortado en las tarjetas de ejercicio
+    await pg.evaluate("showScreen('entreno'); selectDay('lunes')")
+    await pg.wait_for_timeout(700)
+    cortados = await pg.evaluate("""() => [...document.querySelectorAll('.ex-card *, .pair-sheet *')]
+        .filter(e => e.children.length===0 && !e.classList.contains('sr-only')
+                     && e.scrollWidth > e.clientWidth+1 && e.textContent.trim())
+        .map(e => e.textContent.trim().slice(0,30))""")
+    ok(not cortados, "ningún texto cortado en las tarjetas", str(cortados[:3]))
+
+    # el signo + es un dibujo, no una letra: así no depende de la tipografía
+    svg = await pg.evaluate("() => !!document.querySelector('#dom-extra-card .sign-btn svg')")
+    ok(svg, "el signo + es un SVG y no un carácter")
+
+    # la página no se desplaza en horizontal a lo ancho del móvil
+    ancho = await pg.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1")
+    ok(ancho, "la página no se va de ancho")
+    ok(not errs, "sin errores", str(errs[:2]))
+    await pg.close()
+
+
+async def reinicio_enero(ctx_factory):
+    grupo("REINICIO DEL 1 DE ENERO")
+    ctx = await ctx_factory()
+    pg, errs = await nueva_pagina(ctx, saltar_reinicio=False)
+    await pg.wait_for_timeout(1500)
+
+    await pg.evaluate("""() => {
+      const d=[]; for(let i=1;i<=12;i++) d.push({date:'2026-12-'+String(i).padStart(2,'0'),
+        day:'lunes', exercises:[{name:'REMO HAMMER',peso:60,reps:[10,10,9,8]}], ts:Date.now()});
+      localStorage.setItem('gymtracker_v2', JSON.stringify(d));
+      localStorage.setItem('gymtracker_fisico', JSON.stringify({'2026-12-15':{peso:74.2}}));
+    }""")
+    await ctx.add_init_script("""
+      const R = Date; const T = new R('2027-01-01T09:00:00+01:00').getTime();
+      class F extends R { constructor(...a){ a.length ? super(...a) : super(T); } static now(){ return T; } }
+      Date = F;
+    """)
+    await pg.reload()
+    await pg.wait_for_timeout(3500)
+
+    tras = await pg.evaluate("""() => ({
+      sesiones: JSON.parse(localStorage.gymtracker_v2||'[]').length,
+      fisico: Object.keys(JSON.parse(localStorage.gymtracker_fisico||'{}')).length,
+      bandera: !!localStorage.getItem('gt_reset_enero_2027') })""")
+    ok(tras["sesiones"] == 0 and tras["fisico"] == 0, "borra los datos", str(tras))
+    ok(tras["bandera"], "deja la marca para no repetirse")
+
+    copia = await pg.evaluate("""async () => {
+      try { const db = await openBackupDB();
+        return await new Promise(res => {
+          const q = db.transaction(IDB_STORE,'readonly').objectStore(IDB_STORE).getAll();
+          q.onsuccess = () => res(q.result.map(r => r.data && r.data.gymtracker_v2
+            ? JSON.parse(r.data.gymtracker_v2).length : 0));
+          q.onerror = () => res('error'); });
+      } catch(e) { return 'sin db'; } }""")
+    ok(isinstance(copia, list) and 12 in copia,
+       "y guarda antes una copia con los entrenos", str(copia))
+
+    await pg.evaluate("showScreen('entreno')")
+    await pg.wait_for_timeout(600)
+    ok(await pg.evaluate("() => exsDelDia().length") > 0, "la app queda usable y con la rutina")
+    await pg.close()
+    await ctx.close()
+
+
+async def salud(ctx):
+    grupo("MEMORIA Y RENDIMIENTO")
+    pg, errs = await nueva_pagina(ctx)
+    cdp = await pg.context.new_cdp_session(pg)
+    await cdp.send("Performance.enable")
+    await cdp.send("HeapProfiler.enable")
+
+    async def medir():
+        # Hay que forzar el recolector: sin esto se cuentan los nodos viejos
+        # que aún no se han recogido y parece una fuga donde no la hay.
+        await cdp.send("HeapProfiler.collectGarbage")
+        await pg.wait_for_timeout(400)
+        r = await cdp.send("Performance.getMetrics")
+        d = {x["name"]: x["value"] for x in r["metrics"]}
+        return int(d.get("JSEventListeners", 0)), int(d.get("Nodes", 0))
+
+    async def usar():
+        for _ in range(10):
+            for d in ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado"]:
+                await pg.evaluate(f"selectDay('{d}')")
+            await pg.evaluate("showScreen('progreso'); showScreen('fisico'); showScreen('entreno')")
+
+    await pg.evaluate("showScreen('entreno')")
+    await pg.wait_for_timeout(600)
+    await usar()
+    l1, n1 = await medir()   # primera ronda: sube al montar cada pantalla
+    await usar()
+    l2, n2 = await medir()   # a partir de aquí ya no debería crecer
+
+    ok(l2 <= l1 * 1.25 + 20, f"los listeners se estabilizan ({l1} → {l2})")
+    ok(n2 <= n1 * 1.25 + 200, f"los nodos del DOM se estabilizan ({n1} → {n2})")
+
+    ms = await pg.evaluate(
+        "() => { const t=performance.now(); for(let i=0;i<20;i++) renderExercises(); return (performance.now()-t)/20; }")
+    ok(ms < 60, f"repintar la pantalla de entreno tarda {ms:.1f} ms")
+    ok(not errs, "sin errores tras el uso intensivo", str(errs[:2]))
+    await pg.close()
+
+
+# ───────────────────────────────────────────────────────────────────
+async def main():
+    async with async_playwright() as p:
+        navegador = await p.chromium.launch()
+
+        async def ctx_nuevo():
+            return await navegador.new_context(
+                viewport={"width": 390, "height": 844},
+                locale="es-ES", timezone_id="Europe/Madrid")
+
+        for prueba in (arranque, rutina, bloques, emparejar, descansos,
+                       dominadas_sueltas, bloqueo, interfaz, salud):
+            ctx = await ctx_nuevo()
+            try:
+                await prueba(ctx)
+            except Exception as e:
+                fallos.append(f"{prueba.__name__}: se rompió la prueba · {e}")
+                print(f"  FALLA la prueba se rompió → {e}")
+            await ctx.close()
+
+        try:
+            await reinicio_enero(ctx_nuevo)
+        except Exception as e:
+            fallos.append(f"reinicio_enero: se rompió la prueba · {e}")
+            print(f"  FALLA la prueba se rompió → {e}")
+
+        await navegador.close()
+
+    print("\n" + "─" * 58)
+    if fallos:
+        print(f"{len(fallos)} FALLO(S) · {pasadas} comprobaciones pasadas\n")
+        for f in fallos:
+            print("  ·", f)
+        print("\nNo subir hasta arreglarlo.")
+        sys.exit(1)
+    print(f"Todo correcto · {pasadas} comprobaciones pasadas")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
