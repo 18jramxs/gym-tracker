@@ -1173,6 +1173,10 @@ body::after {
   font-family: var(--font-disp);
   font-size: 26px; font-weight: 400;
   width: 48px; height: 48px;
+  /* El glifo "+" de la tipografía de display cae 3,25 px por debajo de su
+     caja, medido contando píxeles. align-items:center centra la caja, no el
+     dibujo, así que se compensa a mano. */
+  padding-bottom: 7px;
   cursor: pointer; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
   line-height: 1;
@@ -3150,7 +3154,7 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
    ============================================================ */
 
 // ─── VERSIÓN Y BACKUPS ───────────────────────────────────────────
-const APP_VERSION = 40;
+const APP_VERSION = 41;
 // Cuándo se actualizó ESTA instalación. Antes era una constante que había
 // que tocar a mano en cada subida; se quedaba pillada en cuanto a uno se le
 // olvidaba. Ahora se marca sola: al arrancar con una APP_VERSION distinta a
@@ -4386,7 +4390,7 @@ function renderDomExtraCard() {
   const hoyArr = d[ds] || [];
   const hoy = hoyArr.reduce((a, t) => a + (t.reps || 0), 0);
   weekEl.innerHTML = `<div class="semana-row"><span class="semana-lbl">Hoy</span><span class="semana-val">${hoy} reps</span></div>`;
-  if (summaryEl) summaryEl.textContent = total + " sem";
+  if (summaryEl) summaryEl.textContent = total + " semana";
 }
 function getStartDate(p, etapaStart) { const d = new Date(todayStr() + "T12:00:00"); if (p === "semana") d.setDate(d.getDate() - 7); else if (p === "mes") d.setMonth(d.getMonth() - 1); else if (p === "anual") d.setFullYear(d.getFullYear() - 1); else if (p === "etapa" && etapaStart) return etapaStart; else if (p === "todo") return "2000-01-01"; else d.setMonth(d.getMonth() - 1); return d.toISOString().split("T")[0]; }
 
