@@ -1133,7 +1133,11 @@ body::after {
 .dom-extra-title-wrap { flex: 1; min-width: 0; }
 .dom-extra-summary { font-size: 12px; color: var(--text-3); font-family: var(--font-mono); flex-shrink: 0; }
 
-.f-row { display: flex; align-items: center; gap: 9px; margin-bottom: 9px; }
+/* Misma altura para los tres: el campo salía a 43 px, el botón de signo a
+   48 y el de acción a 38, y la fila se veía desigual aunque estuviera
+   centrada. */
+.f-row { display: flex; align-items: stretch; gap: 9px; margin-bottom: 9px; }
+.f-row > .f-input, .f-row > .sign-btn, .f-row > .f-btn { height: 46px; }
 .f-input {
   background: var(--bg-input);
   border: 1px solid var(--border);
