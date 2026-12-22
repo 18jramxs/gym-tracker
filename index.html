@@ -3157,7 +3157,7 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
    ============================================================ */
 
 // ─── VERSIÓN Y BACKUPS ───────────────────────────────────────────
-const APP_VERSION = 41;
+const APP_VERSION = 42;
 // Cuándo se actualizó ESTA instalación. Antes era una constante que había
 // que tocar a mano en cada subida; se quedaba pillada en cuanto a uno se le
 // olvidaba. Ahora se marca sola: al arrancar con una APP_VERSION distinta a
@@ -3323,11 +3323,11 @@ function reloadForUpdate() { location.reload(); }
 
 // ─── ROUTINE / SERIES / DOM CONSTS ──────────────────────────────
 const ROUTINE = {
-  lunes:["REMO HAMMER","PRESS INCLINADO","PULLOVER","EXTENSIÓN POSTERIOR","CURL POLEA","PEC DECK","CURL PREDICADOR","ABS","ELEVACIONES LATERALES","CURL INCLINADO"],
+  lunes:["REMO HAMMER","PRESS INCLINADO","ABS","PULLOVER","EXTENSIÓN POSTERIOR","CURL POLEA","PEC DECK","CURL PREDICADOR","ELEVACIONES LATERALES","CURL INCLINADO"],
   martes:["PRENSA HORIZONTAL","SLDL","EXTENSIÓN CUÁDRICEPS","CURL FEMORAL","SÓLEO","HIP THRUST","GEMELO"],
   miercoles:["DOMINADAS","EXTENSIÓN OVERHEAD","ABS","PUSHDOWN","CURL INVERTIDO","CURL MUÑECA"],
-  jueves:["PRESS INCLINADO","CURL PREDICADOR","EXTENSIÓN POSTERIOR","CURL POLEA","PEC DECK","SÓLEO","ELEVACIONES LATERALES","PRESS MILITAR","CURL INCLINADO"],
-  viernes:["DOMINADAS","REMO HAMMER","PULLOVER","EXTENSIÓN OVERHEAD","ABS","PUSHDOWN","CURL INVERTIDO","CURL MUÑECA"],
+  jueves:["PRESS INCLINADO","CURL PREDICADOR","EXTENSIÓN POSTERIOR","CURL POLEA","PEC DECK","ELEVACIONES LATERALES","SÓLEO","PRESS MILITAR","CURL INCLINADO"],
+  viernes:["DOMINADAS","EXTENSIÓN OVERHEAD","REMO HAMMER","CURL INVERTIDO","CURL MUÑECA","PULLOVER","ABS","PUSHDOWN"],
   sabado:["PRENSA HORIZONTAL","SLDL","EXTENSIÓN CUÁDRICEPS","CURL FEMORAL","SÓLEO","HIP THRUST","GEMELO"]
 };
 const SERIES = {
@@ -3355,9 +3355,13 @@ const SERIES = {
 const BLOQUES_FIJOS = {
   lunes:     [["PULLOVER","EXTENSIÓN POSTERIOR","CURL POLEA"], ["ELEVACIONES LATERALES","CURL INCLINADO"]],
   martes:    [],
-  miercoles: [["PUSHDOWN","CURL INVERTIDO","CURL MUÑECA"]],
+  // El pushdown va suelto desde el 17/12: solo bi-sets, nada de tri-sets.
+  miercoles: [["CURL INVERTIDO","CURL MUÑECA"]],
   jueves:    [["EXTENSIÓN POSTERIOR","CURL POLEA"], ["PRESS MILITAR","CURL INCLINADO"]],
-  viernes:   [["PULLOVER","EXTENSIÓN OVERHEAD"], ["PUSHDOWN","CURL INVERTIDO","CURL MUÑECA"]],
+  // Pullover y overhead ya NO van juntos: los dos tiran de la cabeza larga
+  // del tríceps. Las dominadas sí alternan con el overhead (la barra está en
+  // la misma estación de poleas) y no comparten músculo con él.
+  viernes:   [["DOMINADAS","EXTENSIÓN OVERHEAD"], ["CURL INVERTIDO","CURL MUÑECA"]],
   sabado:    []
 };
 // Segundos entre series con el ejercicio suelto. Son exactamente los valores
@@ -3369,7 +3373,18 @@ const DESCANSO_SUELTO = {
   "PEC DECK": 150, "EXTENSIÓN CUÁDRICEPS": 150, "CURL FEMORAL": 150, "HIP THRUST": 150
 };
 const DESCANSO_SUELTO_DEF = 120;  // aislamiento
-const DESCANSO_PAREJA = 45;       // dentro de un bloque, hasta el siguiente ejercicio
+const DURACION_SERIE = 30;        // lo que se tarda en hacer una serie
+// Hueco entre los ejercicios de un bloque. No es fijo: en la secuencia
+// A · hueco · B · hueco · A, lo que descansa A es hueco + la serie de B +
+// hueco, así que para que A tenga de verdad su descanso el hueco vale
+// (descanso − duración de una serie) / 2. De ahí salen los 45 s de un bloque
+// de aislamiento y los 75 que necesita uno con un compuesto pesado: con 45
+// fijos, el press militar del jueves descansaba 120 s en vez de 180.
+function descansoBloque(day, bloque) {
+  const peor = Math.max.apply(null, bloque.map(e =>
+    DESCANSO_SUELTO[e] !== undefined ? DESCANSO_SUELTO[e] : DESCANSO_SUELTO_DEF));
+  return Math.round((peor - DURACION_SERIE) / 2 / 5) * 5;
+}
 
 // Emparejamientos del día en curso. Se guardan por fecha en su propia clave,
 // no dentro del borrador, porque el borrador se limpia en cuanto el entreno
@@ -3444,15 +3459,19 @@ function ordenDelDia(day) {
 }
 function exsDelDia() { return ordenDelDia(currentDay); }
 function descansoDe(day, ex) {
-  if (bloqueDe(day, ex)) return DESCANSO_PAREJA;
+  const b = bloqueDe(day, ex);
+  if (b) return descansoBloque(day, b);
   return DESCANSO_SUELTO[ex] !== undefined ? DESCANSO_SUELTO[ex] : DESCANSO_SUELTO_DEF;
 }
 function companerosDe(day, ex) { const b = bloqueDe(day, ex); return b ? b.filter(x => x !== ex) : []; }
 // Con quién puede alternar un ejercicio: cualquier otro del día que cumpla
 // la regla de Jose — la diferencia de series no pasa de 1 — y que no esté
 // ya en el bloque de otro. El EMOM no alterna con nada.
+// El EMOM es el del miércoles; el viernes las dominadas son 4 series
+// lastradas normales y sí pueden alternar.
+function esEmom(day, ex) { return day === "miercoles" && ex === "DOMINADAS"; }
 function candidatosPara(day, ex) {
-  if (ex === "DOMINADAS") return [];
+  if (esEmom(day, ex)) return [];
   const mio = bloqueDe(day, ex) || [ex], n = getSeries(day, ex);
   // Los compañeros que le da la rutina entran siempre, aunque el filtro de
   // grupo los dejaría fuera (curl invertido y curl muñeca son los dos
@@ -3461,7 +3480,7 @@ function candidatosPara(day, ex) {
   const deRutina = new Set();
   paresFijos(day).forEach(([x, y]) => { if (x === ex) deRutina.add(y); if (y === ex) deRutina.add(x); });
   return ordenDelDia(day).filter(o => {
-    if (o === ex || o === "DOMINADAS") return false;
+    if (o === ex || esEmom(day, o)) return false;
     const b = bloqueDe(day, o);
     if (b && !mio.includes(o)) return false;
     if (deRutina.has(o)) return true;
@@ -3487,7 +3506,12 @@ function restablecerRutina() {
 // Pares agonistas que el mapa de grupos no detecta porque los separa en dos
 // etiquetas: sóleo y gemelo hacen los dos flexión plantar y tiran del mismo
 // tendón de Aquiles, así que alternarlos no descansa la pantorrilla.
-const AGONISTAS = [["SÓLEO", "GEMELO"]];
+const AGONISTAS = [
+  ["SÓLEO", "GEMELO"],                 // los dos flexión plantar, mismo tendón
+  ["PULLOVER", "EXTENSIÓN OVERHEAD"],  // los dos cargan la cabeza larga del tríceps:
+  ["PULLOVER", "PUSHDOWN"],            // el pullover extendiendo el hombro, ellos el codo
+  ["PULLOVER", "PRESS INCLINADO"],     // el press también tira de tríceps
+];
 function sonAgonistas(a, b) { return AGONISTAS.some(([x, y]) => (x === a && y === b) || (x === b && y === a)); }
 // Alternar dos compuestos pesados a 45 s no es optimizar: el que falla es la
 // fatiga general, no el músculo. No se impide, se avisa.
@@ -3585,7 +3609,7 @@ const LINK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 // haya con quién alternar; sale encendido si ya está alternando.
 function buildRestGrp(ex) {
   const id = safeId(ex), seg = descansoDe(currentDay, ex);
-  const chip = `<span class="rest-chip${seg === DESCANSO_PAREJA ? " alt" : ""}" id="rest-${id}">${seg} s</span>`;
+  const chip = `<span class="rest-chip${bloqueDe(currentDay, ex) ? " alt" : ""}" id="rest-${id}">${seg} s</span>`;
   let btn = "";
   const comps = companerosDe(currentDay, ex);
   if (comps.length || candidatosPara(currentDay, ex).length) {

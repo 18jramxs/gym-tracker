@@ -100,6 +100,14 @@ async def rutina(ctx):
     esperado = {"lunes": 35, "martes": 26, "miercoles": 21,
                 "jueves": 25, "viernes": 32, "sabado": 26}
     ok(por_dia == esperado, "y el reparto por día no ha cambiado", str(por_dia))
+    orden_v = await pg.evaluate("() => { selectDay('viernes'); return exsDelDia(); }")
+    ok(orden_v[:3] == ["DOMINADAS", "EXTENSIÓN OVERHEAD", "REMO HAMMER"],
+       "el viernes empieza por dominadas+overhead y luego remo", str(orden_v[:3]))
+    orden_l = await pg.evaluate("() => { selectDay('lunes'); return exsDelDia(); }")
+    ok(orden_l[2] == "ABS", "el lunes mete el abs entre press inclinado y pullover", str(orden_l[:4]))
+    orden_j = await pg.evaluate("() => { selectDay('jueves'); return exsDelDia(); }")
+    ok(orden_j[5:7] == ["ELEVACIONES LATERALES", "SÓLEO"],
+       "el jueves separa elevaciones del press militar con el sóleo", str(orden_j[5:7]))
     ok(not errs, "sin errores al recorrer la semana", str(errs[:2]))
     await pg.close()
 
@@ -141,6 +149,15 @@ async def bloques(ctx):
     # el par de antebrazo es antagonista: tiene que poder rehacerse
     ante = await pg.evaluate("() => candidatosPara('viernes','CURL INVERTIDO')")
     ok("CURL MUÑECA" in ante, "el par de antebrazo sigue disponible", str(ante))
+    # el pullover carga cabeza larga: no se ofrece con ningún tríceps
+    pv = await pg.evaluate("() => candidatosPara('viernes','PULLOVER')")
+    ok("EXTENSIÓN OVERHEAD" not in pv and "PUSHDOWN" not in pv,
+       "el pullover no se ofrece con overhead ni pushdown", str(pv))
+    pl = await pg.evaluate("() => candidatosPara('lunes','PULLOVER')")
+    ok("PRESS INCLINADO" not in pl, "ni con el press inclinado", str(pl))
+    # el viernes las dominadas no son EMOM
+    dv = await pg.evaluate("() => candidatosPara('viernes','DOMINADAS')")
+    ok(len(dv) > 0, "el viernes las dominadas sí pueden alternar", str(dv))
     ok(not errs, "sin errores", str(errs[:2]))
     await pg.close()
 
@@ -164,8 +181,9 @@ async def emparejar(ctx):
     # marcar dos: tiene que salir un trío
     await pg.evaluate("toggleSel('HIP THRUST')")
     await pg.wait_for_timeout(400)
-    ok(await pg.evaluate("descansoDe('martes','SÓLEO')") == 45,
-       "al marcar uno, los dos pasan a 45 s")
+    # hip thrust es de 150 s, así que el hueco sale 60, no 45
+    ok(await pg.evaluate("descansoDe('martes','SÓLEO')") == 60,
+       "al marcar uno, el hueco se ajusta al más exigente de los dos (60 s)")
     await pg.evaluate("toggleSel('PRENSA HORIZONTAL')")
     await pg.wait_for_timeout(400)
     comp = await pg.evaluate("() => companerosDe('martes','SÓLEO')")
@@ -240,7 +258,10 @@ async def descansos(ctx):
     casos = [
         ("lunes", "REMO HAMMER", 180), ("lunes", "PEC DECK", 150),
         ("lunes", "ABS", 120), ("lunes", "PULLOVER", 45),
-        ("viernes", "DOMINADAS", 180), ("martes", "HIP THRUST", 150),
+        ("viernes", "DOMINADAS", 75), ("martes", "HIP THRUST", 150),
+        ("viernes", "REMO HAMMER", 180), ("jueves", "PRESS MILITAR", 75),
+        ("viernes", "PULLOVER", 120), ("viernes", "PUSHDOWN", 120),
+        ("miercoles", "PUSHDOWN", 120), ("viernes", "CURL MUÑECA", 45),
     ]
     for d, ex, seg in casos:
         v = await pg.evaluate(f"descansoDe('{d}','{ex}')")
@@ -414,13 +435,15 @@ async def salud(ctx):
 
     await pg.evaluate("showScreen('entreno')")
     await pg.wait_for_timeout(600)
-    await usar()
-    l1, n1 = await medir()   # primera ronda: sube al montar cada pantalla
-    await usar()
-    l2, n2 = await medir()   # a partir de aquí ya no debería crecer
+    # Las dos primeras rondas suben: cada pantalla monta lo suyo la primera
+    # vez que se abre. Lo que dice si hay fuga es que de la 2.ª a la 3.ª ya
+    # no crezca.
+    await usar(); await medir()
+    await usar(); l2, n2 = await medir()
+    await usar(); l3, n3 = await medir()
 
-    ok(l2 <= l1 * 1.25 + 20, f"los listeners se estabilizan ({l1} → {l2})")
-    ok(n2 <= n1 * 1.25 + 200, f"los nodos del DOM se estabilizan ({n1} → {n2})")
+    ok(l3 <= l2 * 1.2 + 20, f"los listeners se estabilizan ({l2} → {l3})")
+    ok(n3 <= n2 * 1.2 + 200, f"los nodos del DOM se estabilizan ({n2} → {n3})")
 
     ms = await pg.evaluate(
         "() => { const t=performance.now(); for(let i=0;i<20;i++) renderExercises(); return (performance.now()-t)/20; }")
