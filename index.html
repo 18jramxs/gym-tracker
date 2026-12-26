@@ -3157,7 +3157,7 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
    ============================================================ */
 
 // ─── VERSIÓN Y BACKUPS ───────────────────────────────────────────
-const APP_VERSION = 42;
+const APP_VERSION = 43;
 // Cuándo se actualizó ESTA instalación. Antes era una constante que había
 // que tocar a mano en cada subida; se quedaba pillada en cuanto a uno se le
 // olvidaba. Ahora se marca sola: al arrancar con una APP_VERSION distinta a
@@ -3665,20 +3665,38 @@ let showLastAlways = localStorage.getItem("gymtracker_show_last_always") === "1"
 // ─── UNIDAD DE PESO (Entreno) ─────────────────────────────────────
 // El dato se guarda siempre en kg (igual que antes); esto solo afecta
 // a cómo se muestra/escribe el peso de "Hoy" en las tarjetas de ejercicio.
-let weightUnit = localStorage.getItem("gymtracker_unit") === "lb" ? "lb" : "kg";
+// Unidad en la que marca cada máquina. El dato se guarda SIEMPRE en kg por
+// dentro: esto solo decide en qué unidad se escribe y se lee cada ejercicio,
+// para no tener que cambiarla a mano al entrar en cada tarjeta. Lo que no
+// está aquí va en kilos.
+const UNIDAD_EJ = {
+  "EXTENSIÓN CUÁDRICEPS": "lb", "CURL FEMORAL": "lb",
+  "PULLOVER": "lb", "EXTENSIÓN POSTERIOR": "lb", "CURL POLEA": "lb",
+  "EXTENSIÓN OVERHEAD": "lb", "PUSHDOWN": "lb",
+};
+// Si se cambia la unidad desde la tarjeta, se guarda aparte y manda sobre la
+// tabla — pero solo para ese ejercicio, nunca para los demás.
+function unidadOverrides() {
+  try { return JSON.parse(localStorage.getItem("gt_unidad_ej") || "{}"); } catch { return {}; }
+}
+function unidadDe(ex) {
+  const o = unidadOverrides()[ex];
+  if (o === "kg" || o === "lb") return o;
+  return UNIDAD_EJ[ex] === "lb" ? "lb" : "kg";
+}
 const LB_PER_KG = 2.2046226218;
 function kgToLb(kg) { return kg * LB_PER_KG; }
 function lbToKg(lb) { return lb / LB_PER_KG; }
 function roundW(n) { return String(Math.round(n * 10) / 10); }
-function pesoInputToKg(raw) {
-  if (weightUnit !== "lb" || raw === "" || raw == null) return raw;
+function pesoInputToKg(raw, ex) {
+  if (unidadDe(ex) !== "lb" || raw === "" || raw == null) return raw;
   const n = parseFloat(raw);
   return isNaN(n) ? raw : String(Math.round(lbToKg(n) * 1000) / 1000);
 }
-function fmtWeightKg(kgVal) {
+function fmtWeightKg(kgVal, ex) {
   const n = parseFloat(kgVal);
   if (isNaN(n)) return kgVal || "";
-  return weightUnit === "lb" ? roundW(kgToLb(n)) + " lb" : roundW(n) + " kg";
+  return unidadDe(ex) === "lb" ? roundW(kgToLb(n)) + " lb" : roundW(n) + " kg";
 }
 // ─── CONVERSIÓN FIEL (B1) ───────────────────────────────────────
 // El dato de cálculo (peso, siempre en kg) se guarda igual que antes para no
@@ -3698,7 +3716,7 @@ function pesoRawToUnit(raw, fromUnit, toUnit) {
 function pesoDisplayValue(ex) {
   const st = sState[ex]; if (!st) return "";
   const raw = (st.pesoRaw !== undefined && st.pesoRaw !== "") ? st.pesoRaw : st.peso;
-  return pesoRawToUnit(raw, st.pesoUnidad || "kg", weightUnit);
+  return pesoRawToUnit(raw, st.pesoUnidad || "kg", unidadDe(ex));
 }
 // ─── PLACAS (referencia de máquina) ──────────────────────────────
 // Algunas máquinas tienen el número de kilos borrado en las placas. Aquí se
@@ -3761,7 +3779,7 @@ function delPlaca(ex, kg) {
   if (currentDay) renderExercises();
 }
 function pesoEquivKgText(ex) {
-  const st = sState[ex]; if (!st || weightUnit !== "lb") return "";
+  const st = sState[ex]; if (!st || unidadDe(ex) !== "lb") return "";
   const raw = (st.pesoRaw !== undefined && st.pesoRaw !== "") ? st.pesoRaw : st.peso;
   if (raw === "" || raw == null) return "";
   const kg = pesoRawToUnit(raw, st.pesoUnidad || "kg", "kg");
@@ -3772,19 +3790,22 @@ function pesoEquivHtml(ex) {
   const eq = pesoEquivKgText(ex);
   return (eq ? eq.replace(/&/g, "&amp;").replace(/</g, "&lt;") : "") + placaBadgeHtml(ex);
 }
-function fmtWeightRecord(r) {
+function fmtWeightRecord(r, ex) {
   // El valor que tecleó el usuario se respeta tal cual, en su unidad: nada
   // de redondeos al múltiplo de un incremento, que falseaban los records
   // metidos en libras (185 lb = 83,91 kg, no 85).
-  if (!r.pesoUnidad) return fmtWeightKg(r.peso);
+  const u = unidadDe(ex !== undefined ? ex : r.name);
+  if (!r.pesoUnidad) return fmtWeightKg(r.peso, ex !== undefined ? ex : r.name);
   const raw = (r.pesoRaw !== undefined && r.pesoRaw !== "") ? r.pesoRaw : r.peso;
-  const v = pesoRawToUnit(raw, r.pesoUnidad, weightUnit);
-  return v === "" ? "" : v + " " + weightUnit;
+  const v = pesoRawToUnit(raw, r.pesoUnidad, u);
+  return v === "" ? "" : v + " " + u;
 }
-function toggleWeightUnit() {
+// Cambia la unidad de UN ejercicio y la recuerda. Los demás no se enteran.
+function toggleWeightUnit(ex) {
   captureInputs();
-  weightUnit = weightUnit === "kg" ? "lb" : "kg";
-  localStorage.setItem("gymtracker_unit", weightUnit);
+  const o = unidadOverrides();
+  o[ex] = unidadDe(ex) === "kg" ? "lb" : "kg";
+  try { localStorage.setItem("gt_unidad_ej", JSON.stringify(o)); } catch {}
   haptic(8);
   renderExercises();
 }
@@ -4722,10 +4743,14 @@ function captureCardInputs(ex, card) {
     const f = i.dataset.field; if (!f) return;
     if (f === "peso") {
       if (i.value === i.dataset.rendered) return;
-      sState[ex].peso = pesoInputToKg(i.value); sState[ex].pesoRaw = i.value; sState[ex].pesoUnidad = weightUnit;
+      sState[ex].peso = pesoInputToKg(i.value, ex); sState[ex].pesoRaw = i.value; sState[ex].pesoUnidad = unidadDe(ex);
     } else if (ex === "DOMINADAS" && f === "lastre") {
       if (!Array.isArray(sState[ex].lastre)) sState[ex].lastre = [];
-      sState[ex].lastre[parseInt(i.dataset.idx) || 0] = i.value;
+      // idx "todas" = el campo único, que vale para todas las series
+      if (i.dataset.idx === "todas") {
+        const n = getSeries(currentDay, ex);
+        for (let k = 0; k < n; k++) sState[ex].lastre[k] = i.value;
+      } else sState[ex].lastre[parseInt(i.dataset.idx) || 0] = i.value;
     } else if (f === "reps") {
       const total = getSeries(currentDay, ex);
       repsOf(ex, total)[parseInt(i.dataset.idx) || 0] = i.value;
@@ -4816,11 +4841,11 @@ function buildNormalExerciseCard(ex) {
     // parecerían una progresión que no es tal. Aviso claro arriba, no una
     // nota pequeña debajo.
     const r = refs[0];
-    const val = r.peso ? fmtWeightRecord(r) + (r.series ? " · " + r.series : "") : r.series || "";
+    const val = r.peso ? fmtWeightRecord(r, ex) + (r.series ? " · " + r.series : "") : r.series || "";
     refHtml = `<div class="ex-lbl ref-otro-dia-hdr">Sin registros de ${currentDay}</div><div class="ex-lbl">Último ${r.day} · ${fmtDate(r.date)}</div><div class="ref-val">${val}</div>`;
   } else {
     refHtml = refs.map((r, i) => {
-      const val = r.peso ? fmtWeightRecord(r) + (r.series ? " · " + r.series : "") : r.series || "";
+      const val = r.peso ? fmtWeightRecord(r, ex) + (r.series ? " · " + r.series : "") : r.series || "";
       const lbl = r.tecnicaAnterior ? "Técnica anterior" : (nRefs > 1 ? (i === 0 ? "Última vez" : "Anterior") : "Última vez");
       const otroDiaHtml = r.otroDia ? `<div class="ref-otro-dia">↳ otro día</div>` : "";
       return `<div class="ex-lbl">${lbl} · ${fmtDate(r.date)}</div><div class="ref-val">${val}</div>${otroDiaHtml}`;
@@ -4846,7 +4871,7 @@ function buildNormalExerciseCard(ex) {
   card.id = id;
   card.dataset.ex = ex; card.dataset.kind = "normal";
   observeReveal(card);
-  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}${nameBadge}</span><button type="button" class="lock-dot" id="lk-${id}" onclick="toggleLock('${ex}')" aria-label="Bloquear o desbloquear el ejercicio"><span></span></button></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span><button type="button" class="unit-toggle" onclick="toggleWeightUnit()">${weightUnit}</button></div><input class="ex-input${pesoProg.cls}"${pesoProg.style} placeholder="Peso (${weightUnit})" type="number" inputmode="decimal" value="${pesoDisplayValue(ex)}" data-rendered="${pesoDisplayValue(ex)}" data-last-val="${lastPesoKg != null ? lastPesoKg : ""}" ${done?"disabled":""} data-ex="${ex}" data-field="peso" oninput="updateSt(this)"><span class="peso-equiv tnum" id="pe-${id}">${pesoEquivHtml(ex)}</span>${repsGridHtml(ex, total, done)}${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left">${progLeft}</div>${buildRestGrp(ex)}${refToggleHtml}</div></div>`;
+  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}${nameBadge}</span><button type="button" class="lock-dot" id="lk-${id}" onclick="toggleLock('${ex}')" aria-label="Bloquear o desbloquear el ejercicio"><span></span></button></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span><button type="button" class="unit-toggle" onclick="toggleWeightUnit('${ex}')">${unidadDe(ex)}</button></div><input class="ex-input${pesoProg.cls}"${pesoProg.style} placeholder="Peso (${unidadDe(ex)})" type="number" inputmode="decimal" value="${pesoDisplayValue(ex)}" data-rendered="${pesoDisplayValue(ex)}" data-last-val="${lastPesoKg != null ? lastPesoKg : ""}" ${done?"disabled":""} data-ex="${ex}" data-field="peso" oninput="updateSt(this)"><span class="peso-equiv tnum" id="pe-${id}">${pesoEquivHtml(ex)}</span>${repsGridHtml(ex, total, done)}${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left">${progLeft}</div>${buildRestGrp(ex)}${refToggleHtml}</div></div>`;
   return card;
 }
 function renderExercises() {
@@ -5077,20 +5102,28 @@ function advanceExCarousel() {
 let lastrePressTimer = null;
 function lastrePressStart(ex) {
   clearTimeout(lastrePressTimer);
-  lastrePressTimer = setTimeout(() => copyLastreToAll(ex), 550);
+  lastrePressTimer = setTimeout(() => toggleLastreModo(ex), 550);
 }
 function lastrePressCancel() { clearTimeout(lastrePressTimer); }
-// Toque largo sobre la serie 1: copia su valor al resto de series.
-function copyLastreToAll(ex) {
-  const card = document.getElementById(safeId(ex)); if (!card) return;
-  const inputs = card.querySelectorAll('[data-field="lastre"]');
-  if (inputs.length < 2) return;
-  const v = inputs[0].value;
-  if (!sState[ex]) return;
-  if (!Array.isArray(sState[ex].lastre)) sState[ex].lastre = [];
-  inputs.forEach((inp, i) => { inp.value = v; sState[ex].lastre[i] = v; });
+// Un campo para todas las series, o uno por serie. El toque largo alterna
+// entre los dos: antes copiaba el valor de la serie 1 al resto y dejaba las
+// cuatro casillas repitiendo el mismo número, que es lo que afeaba.
+function lastreUnico() {
+  try { return localStorage.getItem("gt_lastre_unico") === "1"; } catch { return false; }
+}
+function toggleLastreModo(ex) {
+  const uno = !lastreUnico();
+  try { localStorage.setItem("gt_lastre_unico", uno ? "1" : "0"); } catch {}
+  const st = sState[ex];
+  // Al juntar en un campo se queda el primer valor que haya escrito y pasa a
+  // todas las series; al separar, cada una conserva el suyo.
+  if (uno && st && Array.isArray(st.lastre)) {
+    const v = st.lastre.find(x => x !== "" && x != null) || "";
+    st.lastre = st.lastre.map(() => v);
+  }
   haptic(14);
   persistDraft();
+  renderExercises();
 }
 function buildDominadasNormalCard(ex) {
   const refs = getLastN(ex, 2, currentDate, "normal", currentDay);
@@ -5118,13 +5151,22 @@ function buildDominadasNormalCard(ex) {
   if (!Array.isArray(st.lastre)) st.lastre = lastreArr({ lastre: st.lastre }, total);
   while (st.lastre.length < total) st.lastre.push("");
   const lastLastre = cmpRef ? lastreArr(cmpRef, total) : [];
-  let lastreInputs = "";
-  for (let i = 0; i < total; i++) {
-    const v = st.lastre[i] || "";
-    const lastV = lastLastre[i] || null;
-    const prog = progInputAttrs(v, lastV);
-    const pressAttrs = i === 0 ? `onpointerdown="lastrePressStart('${ex}')" onpointerup="lastrePressCancel()" onpointerleave="lastrePressCancel()" onpointercancel="lastrePressCancel()"` : "";
-    lastreInputs += `<div class="lastre-serie"><span class="lastre-serie-lbl">serie ${i + 1}</span><input class="ex-input${prog.cls}"${prog.style} placeholder="—" type="number" inputmode="decimal" value="${v}" data-last-val="${lastV || ""}" ${done?"disabled":""} data-ex="${ex}" data-field="lastre" data-idx="${i}" oninput="updateSt(this)" ${pressAttrs}></div>`;
+  const unico = lastreUnico();
+  const press = `onpointerdown="lastrePressStart('${ex}')" onpointerup="lastrePressCancel()" onpointerleave="lastrePressCancel()" onpointercancel="lastrePressCancel()"`;
+  let lastreInputs = "", gridCols = total;
+  if (unico) {
+    const v = st.lastre.find(x => x !== "" && x != null) || "";
+    const prog = progInputAttrs(v, lastLastre[0] || null);
+    gridCols = 1;
+    lastreInputs = `<div class="lastre-serie"><span class="lastre-serie-lbl">las ${total} series</span><input class="ex-input${prog.cls}"${prog.style} placeholder="—" type="number" inputmode="decimal" value="${v}" data-last-val="${lastLastre[0] || ""}" ${done?"disabled":""} data-ex="${ex}" data-field="lastre" data-idx="todas" oninput="updateSt(this)" ${press}></div>`;
+  } else {
+    for (let i = 0; i < total; i++) {
+      const v = st.lastre[i] || "";
+      const lastV = lastLastre[i] || null;
+      const prog = progInputAttrs(v, lastV);
+      const pressAttrs = i === 0 ? press : "";
+      lastreInputs += `<div class="lastre-serie"><span class="lastre-serie-lbl">serie ${i + 1}</span><input class="ex-input${prog.cls}"${prog.style} placeholder="—" type="number" inputmode="decimal" value="${v}" data-last-val="${lastV || ""}" ${done?"disabled":""} data-ex="${ex}" data-field="lastre" data-idx="${i}" oninput="updateSt(this)" ${pressAttrs}></div>`;
+    }
   }
   const refOpen = showLastAlways || openRefPanel === ex;
   const refOverlayHtml = `<div class="ex-ref-overlay${refOpen ? " open" : ""}" id="ref-${id}">${refHtml}</div>`;
@@ -5134,7 +5176,7 @@ function buildDominadasNormalCard(ex) {
   card.id = id;
   card.dataset.ex = ex; card.dataset.kind = "normal";
   observeReveal(card);
-  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}</span><button type="button" class="lock-dot" id="lk-${id}" onclick="toggleLock('${ex}')" aria-label="Bloquear o desbloquear el ejercicio"><span></span></button></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span></div><div class="lastre-lbl-row">lastre (kg)</div><div class="lastre-grid" style="grid-template-columns:repeat(${total},1fr)">${lastreInputs}</div><div class="lastre-lbl-row">repeticiones</div>${repsGridHtml(ex, total, done)}${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left"></div>${buildRestGrp(ex)}${refToggleHtml}</div></div>`;
+  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}</span><button type="button" class="lock-dot" id="lk-${id}" onclick="toggleLock('${ex}')" aria-label="Bloquear o desbloquear el ejercicio"><span></span></button></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span></div><div class="lastre-lbl-row">lastre (kg)</div><div class="lastre-grid" style="grid-template-columns:repeat(${gridCols},1fr)">${lastreInputs}</div><div class="lastre-lbl-row">repeticiones</div>${repsGridHtml(ex, total, done)}${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left"></div>${buildRestGrp(ex)}${refToggleHtml}</div></div>`;
   return card;
 }
 function buildEMOMCard(ex) {
@@ -5337,15 +5379,18 @@ function updateSt(inp) {
   const ex = inp.dataset.ex, f = inp.dataset.field;
   if (!sState[ex]) sState[ex] = { peso: "", series: "", done: false };
   if (f === "peso") {
-    sState[ex].peso = pesoInputToKg(inp.value);
+    sState[ex].peso = pesoInputToKg(inp.value, ex);
     sState[ex].pesoRaw = inp.value;
-    sState[ex].pesoUnidad = weightUnit;
+    sState[ex].pesoUnidad = unidadDe(ex);
     const eq = document.getElementById("pe-" + safeId(ex));
     if (eq) eq.innerHTML = pesoEquivHtml(ex);
     paintProgresion(inp, sState[ex].peso, inp.dataset.lastVal);
   } else if (ex === "DOMINADAS" && f === "lastre") {
     if (!Array.isArray(sState[ex].lastre)) sState[ex].lastre = [];
-    sState[ex].lastre[parseInt(inp.dataset.idx) || 0] = inp.value;
+    if (inp.dataset.idx === "todas") {
+      const n = getSeries(currentDay, ex);
+      for (let k = 0; k < n; k++) sState[ex].lastre[k] = inp.value;
+    } else sState[ex].lastre[parseInt(inp.dataset.idx) || 0] = inp.value;
     paintProgresion(inp, inp.value, inp.dataset.lastVal);
   } else if (f === "reps") {
     // Mientras se teclea solo se actualizan el dato y el contador. Dar el
@@ -5899,7 +5944,7 @@ function renderSustituidos() {
       .map(sess => ({ ...sess.exercises.find(e => e.name === s.idAntiguo), date: sess.date }))
       .sort((a, b) => b.date.localeCompare(a.date));
     const refRow = r => {
-      const val = r.peso ? fmtWeightRecord(r) + (r.series ? " · " + r.series : "") : (r.series || "");
+      const val = r.peso ? fmtWeightRecord(r, s.idAntiguo) + (r.series ? " · " + r.series : "") : (r.series || "");
       return { val };
     };
     const refs = hist.slice(0, 2);
@@ -5909,7 +5954,7 @@ function renderSustituidos() {
     const maxW = hist.reduce((m, r) => Math.max(m, parseFloat(r.peso) || 0), 0);
     const fullHtml = hist.length
       ? hist.map(r => `<div class="hist-ex-row"><span class="hist-ex-name">${fmtDate(r.date)}</span><span class="hist-ex-data">${refRow(r).val}</span></div>`).join("") +
-        (maxW > 0 ? `<div class="hist-ex-row"><span class="hist-ex-name">Peso máximo</span><span class="hist-ex-data">${fmtWeightKg(maxW)}</span></div>` : "")
+        (maxW > 0 ? `<div class="hist-ex-row"><span class="hist-ex-name">Peso máximo</span><span class="hist-ex-data">${fmtWeightKg(maxW, s.idAntiguo)}</span></div>` : "")
       : `<div style="color:var(--text-3);font-size:13px;padding:6px 0">Sin registros</div>`;
     return `<div class="hist-session" style="animation:fadeUp 0.32s cubic-bezier(0.22,1,0.36,1) ${Math.min(i,12)*0.04}s both"><div class="hist-hdr" onclick="toggleHist('sust${i}')"><div><div class="hist-date">${s.nombreAntiguo} <span style="color:var(--text-3)">→</span> ${s.nombreNuevo}</div><div class="hist-meta"><span class="hist-chip">Sustituido el ${fmtDate(s.fecha)}</span></div><div class="ex-ref" style="margin-top:8px">${refHtml}</div></div><div class="hist-controls"><button class="toggle-btn" id="arr-sust${i}">›</button></div></div><div class="hist-body" id="hb-sust${i}">${fullHtml}</div></div>`;
   }).join("");
@@ -5927,8 +5972,8 @@ function renderAjustesTecnicos() {
   if (!ajustes.length) { wrap.innerHTML = `<div class="empty-state">${emptyStateHTML("Sin ajustes técnicos")}</div>`; return; }
   wrap.innerHTML = ajustes.map(a => {
     const despues = ajustePesoDespuesEfectivo(a);
-    const antesTxt = a.pesoAntes != null ? fmtWeightKg(a.pesoAntes) : "—";
-    const despuesTxt = despues != null ? fmtWeightKg(despues) : "por medir";
+    const antesTxt = a.pesoAntes != null ? fmtWeightKg(a.pesoAntes, a.ejercicio) : "—";
+    const despuesTxt = despues != null ? fmtWeightKg(despues, a.ejercicio) : "por medir";
     return `<div class="hist-session" style="padding:12px 0;">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">
         <div class="hist-date">${a.ejercicio}</div>
@@ -6344,7 +6389,7 @@ function renderMacroObjSettings() {
     const minG = o.min != null ? Math.round(o.min * pesoActual) : null;
     const maxG = o.max != null ? Math.round(o.max * pesoActual) : null;
     const gTxt = minG != null && maxG != null ? `${minG}–${maxG} g` : minG != null ? `desde ${minG} g` : `hasta ${maxG} g`;
-    totalEl.textContent = `${gkgTxt} · ${gTxt} a ${fmtWeightKg(pesoActual)}`;
+    totalEl.textContent = `${gkgTxt} · ${gTxt} a ${fmtWeightKg(pesoActual, "__corporal__")}`;
   });
 }
 function updateMacroObjInput(key, bound, val) {

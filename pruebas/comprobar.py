@@ -216,6 +216,14 @@ async def emparejar(ctx):
     await pg.wait_for_timeout(1200)
     await pg.evaluate("showScreen('entreno'); selectDay('martes')")
     await pg.wait_for_timeout(700)
+    # Esperar a que el día termine de cargar, no un tiempo fijo: con la
+    # batería entera la máquina va más lenta y 700 ms no siempre bastaban.
+    try:
+        await pg.wait_for_function(
+            "() => typeof companerosDe === 'function' && companerosDe('martes','SÓLEO').length > 0",
+            timeout=8000)
+    except Exception:
+        pass
     ok("HIP THRUST" in await pg.evaluate("() => companerosDe('martes','SÓLEO')"),
        "el emparejamiento sobrevive a recargar")
     await pg.evaluate("selectDay('sabado')")
@@ -308,6 +316,65 @@ async def dominadas_sueltas(ctx):
            .filter(e=>!e.classList.contains('sr-only'))
            .map(e=>Math.round(e.getBoundingClientRect().height))""")
     ok(len(set(alturas)) == 1, f"campo y botones a la misma altura {alturas}")
+    ok(not errs, "sin errores", str(errs[:2]))
+    await pg.close()
+
+
+async def unidades(ctx):
+    grupo("UNIDAD POR EJERCICIO")
+    pg, errs = await nueva_pagina(ctx)
+    await pg.evaluate("showScreen('entreno'); selectDay('viernes')")
+    await pg.wait_for_timeout(700)
+    en_libras = ["PULLOVER", "PUSHDOWN", "EXTENSIÓN OVERHEAD", "EXTENSIÓN POSTERIOR",
+                 "CURL POLEA", "EXTENSIÓN CUÁDRICEPS", "CURL FEMORAL"]
+    reales = await pg.evaluate(
+        """() => Object.keys(MUSCLE).filter(e => unidadDe(e) === "lb")""")
+    ok(sorted(reales) == sorted(en_libras), "los siete de libras y solo esos", str(sorted(reales)))
+    # cada tarjeta sale en su unidad sin tocar nada
+    for ex, esp in [("PULLOVER", "lb"), ("REMO HAMMER", "kg"), ("ABS", "kg")]:
+        v = await pg.evaluate(f"""() => {{ const c = document.getElementById(safeId('{ex}'));
+            const b = c && c.querySelector('.unit-toggle'); return b ? b.textContent.trim() : null; }}""")
+        ok(v == esp, f"{ex} abre en {esp}", f"pone {v}")
+    # cambiar uno no arrastra a los demás
+    await pg.evaluate("toggleWeightUnit('PULLOVER')")
+    await pg.wait_for_timeout(500)
+    ok(await pg.evaluate("unidadDe('PULLOVER')") == "kg", "cambiar uno lo cambia")
+    ok(await pg.evaluate("unidadDe('PUSHDOWN')") == "lb", "y no toca a los demás")
+    # el dato sigue guardándose en kg
+    await pg.evaluate("toggleWeightUnit('PULLOVER')")
+    await pg.wait_for_timeout(500)
+    await pg.evaluate("""() => { const c = document.getElementById(safeId('PULLOVER'));
+        const i = c.querySelector("input[data-field='peso']");
+        i.value = '100'; i.dispatchEvent(new Event('input')); }""")
+    await pg.wait_for_timeout(400)
+    kg = await pg.evaluate("() => parseFloat(sState['PULLOVER'].peso)")
+    ok(abs(kg - 45.36) < 0.1, f"100 lb se guardan como {kg:.2f} kg")
+    ok(not errs, "sin errores", str(errs[:2]))
+    await pg.close()
+
+
+async def lastre_dominadas(ctx):
+    grupo("LASTRE DE DOMINADAS")
+    pg, errs = await nueva_pagina(ctx)
+    await pg.evaluate("showScreen('entreno'); selectDay('viernes')")
+    await pg.wait_for_timeout(700)
+    campos = lambda: pg.evaluate(
+        """() => document.querySelectorAll('#'+CSS.escape(safeId('DOMINADAS'))+' [data-field="lastre"]').length""")
+    ok(await campos() == 4, "arranca con un campo por serie")
+    await pg.evaluate("toggleLastreModo('DOMINADAS')")
+    await pg.wait_for_timeout(600)
+    ok(await campos() == 1, "el toque largo deja un solo campo")
+    await pg.evaluate("""() => { const i = document.querySelector('#'+CSS.escape(safeId('DOMINADAS'))+' [data-field="lastre"]');
+        i.value = '15'; i.dispatchEvent(new Event('input')); }""")
+    await pg.wait_for_timeout(400)
+    la = await pg.evaluate("() => sState['DOMINADAS'].lastre")
+    ok(la == ["15"] * 4, "lo escrito vale para las cuatro series", str(la))
+    await pg.evaluate("toggleLastreModo('DOMINADAS')")
+    await pg.wait_for_timeout(600)
+    ok(await campos() == 4, "y vuelve a las cuatro casillas")
+    vals = await pg.evaluate(
+        """() => [...document.querySelectorAll('#'+CSS.escape(safeId('DOMINADAS'))+' [data-field="lastre"]')].map(i=>i.value)""")
+    ok(vals == ["15"] * 4, "conservando el valor", str(vals))
     ok(not errs, "sin errores", str(errs[:2]))
     await pg.close()
 
@@ -463,7 +530,8 @@ async def main():
                 locale="es-ES", timezone_id="Europe/Madrid")
 
         for prueba in (arranque, rutina, bloques, emparejar, descansos,
-                       dominadas_sueltas, bloqueo, interfaz, salud):
+                       dominadas_sueltas, unidades, lastre_dominadas,
+                       bloqueo, interfaz, salud):
             ctx = await ctx_nuevo()
             try:
                 await prueba(ctx)
