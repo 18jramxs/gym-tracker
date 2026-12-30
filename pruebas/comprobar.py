@@ -46,13 +46,10 @@ def ok(condicion, texto, detalle=""):
         print(f"  FALLA {texto}" + (f"   → {detalle}" if detalle else ""))
 
 
-async def nueva_pagina(ctx, saltar_reinicio=True):
-    """El reinicio programado recarga la página en la primera visita y deja
-    a medias cualquier script; se marca como hecho salvo que se vaya a
-    probar precisamente eso."""
-    if saltar_reinicio:
-        await ctx.add_init_script(
-            "try{localStorage.setItem('gt_reset_pruebas_2026','x')}catch(e){}")
+async def nueva_pagina(ctx):
+    """Abre la app y espera a que termine de arrancar. Ya no hay que marcar
+    ningún reinicio como hecho: desde el 30/12/2026 la app no borra nada
+    sola."""
     pg = await ctx.new_page()
     errores = []
     pg.on("pageerror", lambda e: errores.append(str(e)))
@@ -524,33 +521,54 @@ async def interfaz(ctx):
     await pg.close()
 
 
-async def reinicio_enero(ctx_factory):
-    grupo("REINICIO DEL 1 DE ENERO")
+async def nada_se_borra_solo(ctx_factory):
+    """Los reinicios programados salieron del código el 30/12/2026: Jose deja
+    la app a cero él mismo borrando y volviendo a añadir el icono. Así que lo
+    que hay que comprobar es justo lo contrario que antes — que al arrancar,
+    sea la fecha que sea, la app NO toca los datos — y que el borrado a mano
+    sigue funcionando y guardando copia."""
+    grupo("NADA SE BORRA SOLO")
     ctx = await ctx_factory()
-    pg, errs = await nueva_pagina(ctx, saltar_reinicio=False)
-    await pg.wait_for_timeout(1500)
+    pg, errs = await nueva_pagina(ctx)
 
-    await pg.evaluate("""() => {
+    sembrar = """() => {
       const d=[]; for(let i=1;i<=12;i++) d.push({date:'2026-12-'+String(i).padStart(2,'0'),
         day:'lunes', exercises:[{name:'REMO HAMMER',peso:60,reps:[10,10,9,8]}], ts:Date.now()});
       localStorage.setItem('gymtracker_v2', JSON.stringify(d));
       localStorage.setItem('gymtracker_fisico', JSON.stringify({'2026-12-15':{peso:74.2}}));
-    }""")
+    }"""
+    cuenta = """() => ({
+      sesiones: JSON.parse(localStorage.gymtracker_v2||'[]').length,
+      fisico: Object.keys(JSON.parse(localStorage.gymtracker_fisico||'{}')).length })"""
+    await pg.evaluate(sembrar)
+
+    # Arranque con la fecha falseada al 1 de enero de 2027, que es cuando
+    # antes se disparaba el borrado.
     await ctx.add_init_script("""
       const R = Date; const T = new R('2027-01-01T09:00:00+01:00').getTime();
       class F extends R { constructor(...a){ a.length ? super(...a) : super(T); } static now(){ return T; } }
       Date = F;
     """)
+    # Los datos se vuelven a sembrar tras recargar porque en file:// el
+    # navegador de pruebas pierde claves de localStorage al recargar.
     await pg.reload()
-    await pg.wait_for_timeout(3500)
+    await pg.wait_for_function("() => window.appListo === true", timeout=15000)
+    await pg.evaluate(sembrar)
+    await pg.wait_for_timeout(2500)
+    tras = await pg.evaluate(cuenta)
+    ok(tras["sesiones"] == 12 and tras["fisico"] == 1,
+       "el 1 de enero de 2027 arranca sin borrar nada", str(tras))
+    ok(await pg.evaluate("() => typeof runProgrammedResets === 'undefined'"),
+       "y no queda ningún reinicio programado en el código")
 
-    tras = await pg.evaluate("""() => ({
-      sesiones: JSON.parse(localStorage.gymtracker_v2||'[]').length,
-      fisico: Object.keys(JSON.parse(localStorage.gymtracker_fisico||'{}')).length,
-      bandera: !!localStorage.getItem('gt_reset_enero_2027') })""")
-    ok(tras["sesiones"] == 0 and tras["fisico"] == 0, "borra los datos", str(tras))
-    ok(tras["bandera"], "deja la marca para no repetirse")
+    # El borrado a mano sí funciona, y guarda copia antes.
+    await pg.evaluate("() => wipeLocalData()")
+    tras = await pg.evaluate(cuenta)
+    ok(tras["sesiones"] == 0 and tras["fisico"] == 0, "el borrado a mano sí vacía", str(tras))
 
+    await pg.evaluate(sembrar)
+    guardada = await pg.evaluate("() => writeBackupSnapshotStrict('prueba')")
+    ok(guardada is True, "y la copia a IndexedDB se guarda bien", str(guardada))
     copia = await pg.evaluate("""async () => {
       try { const db = await openBackupDB();
         return await new Promise(res => {
@@ -560,11 +578,14 @@ async def reinicio_enero(ctx_factory):
           q.onerror = () => res('error'); });
       } catch(e) { return 'sin db'; } }""")
     ok(isinstance(copia, list) and 12 in copia,
-       "y guarda antes una copia con los entrenos", str(copia))
+       "con los entrenos dentro", str(copia))
 
-    await pg.evaluate("showScreen('entreno')")
+    # wipeLocalData deja currentDay a null a propósito (quien la llama
+    # recarga); al elegir día otra vez la app tiene que seguir entera.
+    await pg.evaluate("showScreen('entreno'); selectDay('lunes')")
     await pg.wait_for_timeout(600)
     ok(await pg.evaluate("() => exsDelDia().length") > 0, "la app queda usable y con la rutina")
+    ok(not errs, "sin errores", str(errs[:2]))
     await pg.close()
     await ctx.close()
 
@@ -649,9 +670,9 @@ async def main():
             await ctx.close()
 
         try:
-            await reinicio_enero(ctx_nuevo)
+            await nada_se_borra_solo(ctx_nuevo)
         except Exception as e:
-            fallos.append(f"reinicio_enero: se rompió la prueba · {e}")
+            fallos.append(f"nada_se_borra_solo: se rompió la prueba · {e}")
             print(f"  FALLA la prueba se rompió → {e}")
 
         await navegador.close()

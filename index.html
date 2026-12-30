@@ -3174,7 +3174,7 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
    ============================================================ */
 
 // ─── VERSIÓN Y BACKUPS ───────────────────────────────────────────
-const APP_VERSION = 44;
+const APP_VERSION = 45;
 // Cuándo se actualizó ESTA instalación. Antes era una constante que había
 // que tocar a mano en cada subida; se quedaba pillada en cuanto a uno se le
 // olvidaba. Ahora se marca sola: al arrancar con una APP_VERSION distinta a
@@ -7858,23 +7858,20 @@ function handleImport(e) {
   };
   reader.readAsText(file); e.target.value = "";
 }
-// ─── REINICIOS PROGRAMADOS ───────────────────────────────────────
-// Dos borrados totales, cada uno de una sola vez:
-//   · gt_reset_pruebas_2026 — sin fecha, se dispara en el primer arranque
-//     con la rutina nueva dentro. Diciembre de 2026 es el mes de pruebas.
-//   · gt_reset_enero_2027 — el 1 de enero de 2027, el día 1 real del
-//     histórico del año. Los registros de prueba no deben mezclarse con él.
-// Cada uno deja un backup completo en IndexedDB ANTES de borrar y marca su
-// flag para no repetirse nunca. Si el backup falla no se borra nada.
-// El usuario ya no tiene botón de "Empezar de cero": cualquier borrado
-// posterior se añade aquí por código.
-const RESETS = [
-  { flag: "gt_reset_pruebas_2026", desde: null },
-  { flag: "gt_reset_enero_2027",   desde: "2027-01-01" }
-];
+// ─── BORRADO TOTAL ───────────────────────────────────────────────
+// Aquí había dos reinicios programados (gt_reset_pruebas_2026 y
+// gt_reset_enero_2027) que se disparaban solos al arrancar. Fuera desde el
+// 30/12/2026: el día 1 de enero de 2027 Jose deja la app a cero él mismo,
+// borrando el icono de la pantalla de inicio y volviéndolo a añadir, que en
+// iOS se lleva el contenedor entero (localStorage, IndexedDB y caché del
+// service worker) — limpiar los datos de Safari NO vale, porque el icono
+// tiene su propio contenedor. Así que la app ya no borra nada por su cuenta
+// y no hay nada que se dispare solo en ninguna fecha.
+// Lo que queda es wipeAllData(), a mano desde la consola, por si alguna vez
+// hace falta vaciarla sin tocar el icono. Guarda copia antes de borrar.
 
 // Igual que writeBackupSnapshot() pero informando de si ha ido bien: un
-// reinicio nunca debe borrar datos sin una copia guardada.
+// borrado nunca debe llevarse los datos sin una copia guardada.
 function writeBackupSnapshotStrict(reason) {
   return openBackupDB().then(db => new Promise((resolve, reject) => {
     const snapshot = { ts: Date.now(), reason: reason || "auto", data: snapshotAllLocalStorage() };
@@ -7888,8 +7885,21 @@ function writeBackupSnapshotStrict(reason) {
 
 // Borra TODOS los datos del usuario. No toca las preferencias de uso
 // (unidad, carrusel) ni la rutina, que vive en el código.
-// No actualiza la pantalla porque quien la llama recarga la página.
-function wipeAllData() {
+// Ya no la llama nadie sola: es la vía manual, desde la consola, y por eso
+// guarda la copia ella misma y recarga al terminar. Si la copia falla no
+// borra nada y lo dice.
+async function wipeAllData() {
+  const copia = await writeBackupSnapshotStrict("borrado-manual");
+  if (!copia) {
+    console.warn("Borrado abortado: no se ha podido guardar la copia en IndexedDB");
+    return false;
+  }
+  wipeLocalData();
+  location.reload();
+  return true;
+}
+// El borrado en sí, sin copia ni recarga.
+function wipeLocalData() {
   [
     "gymtracker_v2", "gymtracker_fisico", "gymtracker_dominadas_extra",
     "gymtracker_sustituidos", "gymtracker_ajustes_tecnicos",
@@ -7905,20 +7915,6 @@ function wipeAllData() {
   sState = {}; sChecks = {}; sManual = []; sRotas = new Set(); currentDay = null; exCarouselIndex = 0; openRefPanel = null;
 }
 
-// Se llama al arrancar, antes de cualquier migración de histórico. Tras
-// borrar recarga la página para que la app se dibuje ya vacía.
-async function runProgrammedResets() {
-  for (const r of RESETS) {
-    if (localStorage.getItem(r.flag)) continue;
-    if (r.desde && todayStr() < r.desde) continue;
-    const ok = await writeBackupSnapshotStrict(r.flag);
-    if (!ok) { console.warn("Reinicio " + r.flag + " abortado: no se ha podido guardar el backup"); continue; }
-    wipeAllData();
-    localStorage.setItem(r.flag, new Date().toISOString());
-    location.reload();
-    return;
-  }
-}
 function closeModal(id) {
   const m = document.getElementById(id);
   if (!m || !m.classList.contains("open")) return;
@@ -8109,7 +8105,6 @@ if (!localStorage.getItem("gt_backup_antes_autoguardado")) {
 }
 marcarActualizacion();
 pedirAlmacenamientoPersistente();
-runProgrammedResets();
 setupSettGroups();
 setupFisicoCards();
 migrateLegacyDraft();
