@@ -584,6 +584,23 @@ body::after {
   letter-spacing: 0.6px; text-transform: uppercase;
   color: var(--text);
 }
+/* Interruptor test / series de la tarjeta de DOMINADAS del viernes. Va en la
+   cabecera, al lado del candado, y enseña el modo al que se cambia, no el
+   actual (el actual ya lo dice el título de la tarjeta). */
+.dom-mode-chip {
+  background: rgba(255,255,255,0.06);
+  border: 1px solid var(--border);
+  color: var(--text-3);
+  border-radius: 100px;
+  font-family: var(--font-mono);
+  font-size: 9px; font-weight: 700;
+  letter-spacing: 0.7px; text-transform: uppercase;
+  padding: 4px 9px;
+  cursor: pointer;
+  transition: transform 0.12s ease, color 0.15s ease, border-color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.dom-mode-chip:active { transform: scale(0.93); color: var(--text); border-color: var(--text-3); }
 .dots-row { display: flex; gap: 7px; align-items: center; flex-shrink: 0; }
 .dot {
   width: 30px; height: 30px; border-radius: 50%;
@@ -3157,7 +3174,7 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
    ============================================================ */
 
 // ─── VERSIÓN Y BACKUPS ───────────────────────────────────────────
-const APP_VERSION = 43;
+const APP_VERSION = 44;
 // Cuándo se actualizó ESTA instalación. Antes era una constante que había
 // que tocar a mano en cada subida; se quedaba pillada en cuanto a uno se le
 // olvidaba. Ahora se marca sola: al arrancar con una APP_VERSION distinta a
@@ -4012,7 +4029,7 @@ function allDraftDates() {
   }
   return dates;
 }
-function clearAllDrafts() { allDraftDates().forEach(clearDraftFor); localStorage.removeItem("gt_draft"); clearAllLinks(); }
+function clearAllDrafts() { allDraftDates().forEach(clearDraftFor); localStorage.removeItem("gt_draft"); clearAllLinks(); clearAllDomModes(); }
 // Los emparejamientos a mano viven en gt_links_<fecha>, al lado del
 // borrador pero con vida propia: el borrador se limpia en cuanto el entreno
 // se guarda bien, y estos tienen que seguir ahí hasta que pase el día.
@@ -4025,6 +4042,16 @@ function allLinkDates() {
   return dates;
 }
 function clearAllLinks() { allLinkDates().forEach(d => localStorage.removeItem(linksKey(d))); }
+// Igual que los emparejamientos: el modo test/series de un viernes concreto
+// es dato de esa fecha, así que un reinicio se lo lleva por delante.
+function clearAllDomModes() {
+  const ks = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.indexOf("gt_dommode_") === 0) ks.push(k);
+  }
+  ks.forEach(k => localStorage.removeItem(k));
+}
 // Un "gt_draft" (clave única, sin fecha) de antes de este cambio: se migra a
 // la clave por fecha que le toque para no perder un entreno a medias que ya
 // estuviera ahí cuando se actualizó la app.
@@ -4530,8 +4557,44 @@ function setupFisicoCards() {
 }
 
 // ─── DOMINADAS MODE ─────────────────────────────────────────────
+// El viernes la tarjeta de DOMINADAS puede ser el test de reps máximas o las
+// series lastradas. Por defecto el test sale el primer viernes del mes, pero
+// el test no siempre cae ese día: el interruptor de la tarjeta lo cambia para
+// esa FECHA en concreto, así no hay que falsear el día para registrarlo.
 function isFirstFriday(ds) { const d = new Date(ds + "T12:00:00"); return d.getDay() === 5 && d.getDate() <= 7; }
-function getDomMode(day, ds) { if (day === "miercoles") return "emom"; if (day === "viernes" && isFirstFriday(ds)) return "test"; return "normal"; }
+function domModeKey(ds) { return "gt_dommode_" + ds; }
+// El chip dice a qué se cambia, no en qué está: el título de la tarjeta ya
+// pone TEST o DOMINADAS. Solo aparece el viernes.
+function domModeChip() {
+  if (currentDay !== "viernes") return "";
+  const a = getDomMode(currentDay, currentDate) === "test" ? "Series" : "Test";
+  return `<button type="button" class="dom-mode-chip" onclick="toggleDomMode()" aria-label="Cambiar a ${a}">${a}</button>`;
+}
+function domModeOverride(ds) {
+  try { const v = localStorage.getItem(domModeKey(ds)); return v === "test" || v === "normal" ? v : null; } catch { return null; }
+}
+function getDomMode(day, ds) {
+  if (day === "miercoles") return "emom";
+  if (day !== "viernes") return "normal";
+  return domModeOverride(ds) || (isFirstFriday(ds) ? "test" : "normal");
+}
+// Cambia el modo del viernes en curso. Los dos modos guardan formas de dato
+// distintas (testReps · lastre+series), así que se vacía el estado y se vuelve
+// a cargar la sesión: si ya había algo escrito en el otro modo sigue en el
+// histórico, pero esta tarjeta arranca limpia.
+function toggleDomMode() {
+  if (currentDay !== "viernes") return;
+  const nuevo = getDomMode(currentDay, currentDate) === "test" ? "normal" : "test";
+  try {
+    // Si el modo nuevo coincide con el que tocaría solo, se quita la marca en
+    // vez de guardarla, para no llenar localStorage de claves por fecha.
+    if (nuevo === (isFirstFriday(currentDate) ? "test" : "normal")) localStorage.removeItem(domModeKey(currentDate));
+    else localStorage.setItem(domModeKey(currentDate), nuevo);
+  } catch {}
+  delete sState["DOMINADAS"]; delete sChecks["DOMINADAS"];
+  haptic(14);
+  loadSession(); renderExercises(); updateTodayHero();
+}
 
 // ─── LAST N ─────────────────────────────────────────────────────
 // mode picks which data shape counts as "a real entry" for this exercise —
@@ -5176,7 +5239,7 @@ function buildDominadasNormalCard(ex) {
   card.id = id;
   card.dataset.ex = ex; card.dataset.kind = "normal";
   observeReveal(card);
-  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}</span><button type="button" class="lock-dot" id="lk-${id}" onclick="toggleLock('${ex}')" aria-label="Bloquear o desbloquear el ejercicio"><span></span></button></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span></div><div class="lastre-lbl-row">lastre (kg)</div><div class="lastre-grid" style="grid-template-columns:repeat(${gridCols},1fr)">${lastreInputs}</div><div class="lastre-lbl-row">repeticiones</div>${repsGridHtml(ex, total, done)}${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left"></div>${buildRestGrp(ex)}${refToggleHtml}</div></div>`;
+  card.innerHTML = `<div class="ex-header"><span class="ex-name">${ex}</span>${domModeChip()}<button type="button" class="lock-dot" id="lk-${id}" onclick="toggleLock('${ex}')" aria-label="Bloquear o desbloquear el ejercicio"><span></span></button></div><div class="ex-body"><div class="ex-in-grp"><div class="ex-in-hdr"><span class="ex-lbl">Hoy</span></div><div class="lastre-lbl-row">lastre (kg)</div><div class="lastre-grid" style="grid-template-columns:repeat(${gridCols},1fr)">${lastreInputs}</div><div class="lastre-lbl-row">repeticiones</div>${repsGridHtml(ex, total, done)}${refOverlayHtml}</div><div class="prog-row"><div class="prog-row-left"></div>${buildRestGrp(ex)}${refToggleHtml}</div></div>`;
   return card;
 }
 function buildEMOMCard(ex) {
@@ -5218,7 +5281,7 @@ function buildTestCard(ex) {
   card.id = id;
   card.dataset.ex = ex; card.dataset.kind = "test";
   observeReveal(card);
-  card.innerHTML = `<div class="emom-hdr"><span class="ex-name emom-ttl">TEST</span><button type="button" class="lock-dot" id="lk-${id}" onclick="toggleLock('${ex}')" aria-label="Bloquear o desbloquear el ejercicio"><span></span></button></div><div class="emom-body"><div style="margin-bottom:12px">${refHtml}</div><div class="emom-lbl" style="margin-bottom:5px">Reps máximas (un tirón)</div><input class="ex-input${testProg.cls}"${testProg.style} type="number" inputmode="numeric" value="${st.testReps||""}" data-last-val="${lastTestReps || ""}" oninput="updateTest('${ex}',this.value,this)" onchange="testCommit('${ex}')"><div class="test-goal-bar" id="tgb-${id}"><span class="emom-bar-lbl">Objetivo ${DOM_GOAL} reps</span><span class="test-pct" style="color:${pctColor}">${pct?pct+"%":"—"}</span></div></div>`;
+  card.innerHTML = `<div class="emom-hdr"><span class="ex-name emom-ttl">TEST</span>${domModeChip()}<button type="button" class="lock-dot" id="lk-${id}" onclick="toggleLock('${ex}')" aria-label="Bloquear o desbloquear el ejercicio"><span></span></button></div><div class="emom-body"><div style="margin-bottom:12px">${refHtml}</div><div class="emom-lbl" style="margin-bottom:5px">Reps máximas (un tirón)</div><input class="ex-input${testProg.cls}"${testProg.style} type="number" inputmode="numeric" value="${st.testReps||""}" data-last-val="${lastTestReps || ""}" oninput="updateTest('${ex}',this.value,this)" onchange="testCommit('${ex}')"><div class="test-goal-bar" id="tgb-${id}"><span class="emom-bar-lbl">Objetivo ${DOM_GOAL} reps</span><span class="test-pct" style="color:${pctColor}">${pct?pct+"%":"—"}</span></div></div>`;
   return card;
 }
 
@@ -8089,6 +8152,12 @@ if (td) {
   );
 }
 if (td) selectDay(td); else { updateTodayHero(); renderDomExtraCard(); checkOrphanDraft(); }
+
+// Arranque terminado. Esta línea es la última de todas a propósito: hasta
+// aquí el arranque todavía puede pisar el día y la fecha (justo encima,
+// selectDay(td) los deja en hoy), así que cualquier cosa que toque la sesión
+// desde fuera tiene que esperar a esta marca y no a un tiempo fijo.
+window.appListo = true;
 
 </script>
 </body>

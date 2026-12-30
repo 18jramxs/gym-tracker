@@ -58,8 +58,9 @@ async def nueva_pagina(ctx, saltar_reinicio=True):
     pg.on("pageerror", lambda e: errores.append(str(e)))
     pg.on("console", lambda m: errores.append("consola: " + m.text) if m.type == "error" else None)
     await pg.goto(APP)
-    await pg.wait_for_function("() => typeof currentDay !== 'undefined'", timeout=15000)
-    await pg.wait_for_timeout(1200)
+    # La marca appListo es la última línea del arranque: antes de eso el propio
+    # arranque todavía puede pisar el día y la fecha de la sesión.
+    await pg.wait_for_function("() => window.appListo === true", timeout=15000)
     return pg, errores
 
 
@@ -208,24 +209,16 @@ async def emparejar(ctx):
     ok(str(await pg.evaluate("() => sState['SÓLEO'] && sState['SÓLEO'].peso")) == "77",
        "un peso escrito sobrevive a emparejar y reordenar")
 
-    # persiste por fecha, no por día
-    await pg.reload()
-    # esperar a que la app esté lista, no un tiempo fijo: con más datos tarda
-    # más y la comprobación fallaba por la espera, no por la app
-    await pg.wait_for_function("() => typeof currentDay !== 'undefined'", timeout=15000)
-    await pg.wait_for_timeout(1200)
-    await pg.evaluate("showScreen('entreno'); selectDay('martes')")
-    await pg.wait_for_timeout(700)
-    # Esperar a que el día termine de cargar, no un tiempo fijo: con la
-    # batería entera la máquina va más lenta y 700 ms no siempre bastaban.
-    try:
-        await pg.wait_for_function(
-            "() => typeof companerosDe === 'function' && companerosDe('martes','SÓLEO').length > 0",
-            timeout=8000)
-    except Exception:
-        pass
-    ok("HIP THRUST" in await pg.evaluate("() => companerosDe('martes','SÓLEO')"),
-       "el emparejamiento sobrevive a recargar")
+    # Persiste por fecha, no por día. Esto NO se comprueba recargando: en
+    # file:// el navegador de pruebas pierde cualquier clave de localStorage
+    # al recargar una de cada cuatro veces (comprobado con una clave tonta
+    # ajena a la app), y la prueba fallaba sola sin que la app tuviera nada.
+    # Lo que sí es la app: que deje el emparejamiento escrito en su clave por
+    # fecha, y que al arrancar en frío lo lea de ahí (abajo, arranque_en_frio).
+    guardado = await pg.evaluate(
+        "() => localStorage.getItem('gt_links_' + currentDate)")
+    ok(guardado is not None and "HIP THRUST" in guardado,
+       "el emparejamiento queda guardado en la clave de esa fecha", str(guardado))
     await pg.evaluate("selectDay('sabado')")
     await pg.wait_for_timeout(600)
     ok(await pg.evaluate("() => companerosDe('sabado','SÓLEO').length") == 0,
@@ -349,6 +342,96 @@ async def unidades(ctx):
     await pg.wait_for_timeout(400)
     kg = await pg.evaluate("() => parseFloat(sState['PULLOVER'].peso)")
     ok(abs(kg - 45.36) < 0.1, f"100 lb se guardan como {kg:.2f} kg")
+    ok(not errs, "sin errores", str(errs[:2]))
+    await pg.close()
+
+
+async def arranque_en_frio(ctx):
+    """Lo que de verdad importa de guardar por fecha: que al abrir la app de
+    cero se lea de localStorage. Se siembran las claves ANTES de cargar la
+    página, que es lo mismo que se encontraría la app tras cerrarla y
+    volverla a abrir, y sin depender de recargar (en file:// el navegador de
+    pruebas pierde claves al recargar y hacía fallar la prueba sola)."""
+    grupo("ARRANQUE EN FRÍO")
+    await ctx.add_init_script("""try{
+        localStorage.setItem('gt_dommode_2027-01-15','test');
+        localStorage.setItem('gt_links_2027-01-19', JSON.stringify(
+            {day:'martes', manual:[['SÓLEO','HIP THRUST']], rotas:[]}));
+    }catch(e){}""")
+    pg, errs = await nueva_pagina(ctx)
+    await pg.evaluate("""() => {
+        showScreen('entreno'); selectDay('viernes');
+        document.getElementById('session-date').value = '2027-01-15';
+        onDateChange();
+    }""")
+    await pg.wait_for_timeout(500)
+    ok(await pg.evaluate("() => getDomMode(currentDay, currentDate)") == "test",
+       "el modo test guardado se lee al abrir la app")
+    await pg.evaluate("""() => {
+        selectDay('martes');
+        document.getElementById('session-date').value = '2027-01-19';
+        onDateChange();
+    }""")
+    await pg.wait_for_timeout(500)
+    comp = await pg.evaluate("() => companerosDe('martes','SÓLEO')")
+    ok("HIP THRUST" in comp, "y el emparejamiento guardado también", str(comp))
+    ok(not errs, "sin errores", str(errs[:2]))
+    await pg.close()
+
+
+async def modo_dominadas(ctx):
+    grupo("INTERRUPTOR TEST / SERIES")
+    pg, errs = await nueva_pagina(ctx)
+    ir = lambda f: pg.evaluate("""(f) => {
+        showScreen('entreno'); selectDay('viernes');
+        document.getElementById('session-date').value = f;
+        onDateChange();
+    }""", f)
+    modo = lambda: pg.evaluate("() => getDomMode(currentDay, currentDate)")
+    kind = lambda: pg.evaluate(
+        "() => (document.getElementById(safeId('DOMINADAS'))||{dataset:{}}).dataset.kind || 'sin tarjeta'")
+    chip = lambda: pg.evaluate(
+        "() => { const b = document.querySelector('.dom-mode-chip'); return b ? b.textContent.trim() : null; }")
+
+    # 2027-01-01 es viernes y primer viernes del mes; 2027-01-15 no lo es.
+    await ir("2027-01-01"); await pg.wait_for_timeout(500)
+    ok(await modo() == "test", "el primer viernes arranca en test")
+    ok(await kind() == "test", "y pinta la tarjeta del test")
+    ok(await chip() == "Series", "el chip ofrece pasar a series", str(await chip()))
+
+    await pg.evaluate("toggleDomMode()"); await pg.wait_for_timeout(500)
+    ok(await modo() == "normal", "el chip lo cambia a series lastradas")
+    ok(await kind() == "normal", "y pinta la tarjeta con lastre")
+    campos = await pg.evaluate(
+        """() => document.querySelectorAll('#'+CSS.escape(safeId('DOMINADAS'))+' [data-field="lastre"]').length""")
+    ok(campos > 0, f"con sus campos de lastre ({campos})")
+
+    await ir("2027-01-15"); await pg.wait_for_timeout(500)
+    ok(await modo() == "normal", "un viernes normal sigue en series")
+    ok(await chip() == "Test", "y el chip ofrece pasar a test", str(await chip()))
+    await pg.evaluate("toggleDomMode()"); await pg.wait_for_timeout(500)
+    ok(await modo() == "test", "que se puede activar sin tocar la fecha")
+
+    # El modo es de esa fecha: no se contagia al otro viernes.
+    await ir("2027-01-22"); await pg.wait_for_timeout(500)
+    ok(await modo() == "normal", "el cambio no se contagia a otro viernes")
+    await ir("2027-01-15"); await pg.wait_for_timeout(500)
+    ok(await modo() == "test", "y el que se cambió aguanta al volver")
+
+    # Que quede escrito en su clave por fecha. La lectura en frío va aparte
+    # (arranque_en_frio): recargar aquí no vale, porque en file:// el
+    # navegador de pruebas pierde claves de localStorage al recargar.
+    g = await pg.evaluate("() => localStorage.getItem('gt_dommode_2027-01-15')")
+    ok(g == "test", "queda guardado en la clave de esa fecha", str(g))
+    await pg.evaluate("toggleDomMode()"); await pg.wait_for_timeout(400)
+    g = await pg.evaluate("() => localStorage.getItem('gt_dommode_2027-01-15')")
+    ok(g is None, "y al volver al modo que tocaba se borra la clave", str(g))
+    await pg.evaluate("toggleDomMode()"); await pg.wait_for_timeout(400)
+
+    # El miércoles no lleva interruptor: ahí las dominadas son siempre EMOM.
+    await pg.evaluate("selectDay('miercoles')"); await pg.wait_for_timeout(500)
+    ok(await kind() == "emom", "el miércoles sigue siendo EMOM")
+    ok(await chip() is None, "y no enseña el interruptor", str(await chip()))
     ok(not errs, "sin errores", str(errs[:2]))
     await pg.close()
 
@@ -493,14 +576,24 @@ async def salud(ctx):
     await cdp.send("Performance.enable")
     await cdp.send("HeapProfiler.enable")
 
-    async def medir():
+    async def una_lectura():
         # Hay que forzar el recolector: sin esto se cuentan los nodos viejos
         # que aún no se han recogido y parece una fuga donde no la hay.
         await cdp.send("HeapProfiler.collectGarbage")
-        await pg.wait_for_timeout(400)
+        await pg.wait_for_timeout(300)
         r = await cdp.send("Performance.getMetrics")
         d = {x["name"]: x["value"] for x in r["metrics"]}
         return int(d.get("JSEventListeners", 0)), int(d.get("Nodes", 0))
+
+    async def medir():
+        # Una sola lectura no vale: forzar el recolector no garantiza que
+        # recoja todo, así que el número salta entre rondas (se han visto
+        # 277 → 437 → 277 sin ninguna fuga, y hacía fallar la prueba sola).
+        # La basura sin recoger solo puede SUMAR, nunca restar, así que el
+        # mínimo de varias lecturas es lo que de verdad queda retenido: si hay
+        # fuga, ese suelo sube.
+        lecturas = [await una_lectura() for _ in range(3)]
+        return min(l[0] for l in lecturas), min(n[1] for n in lecturas)
 
     async def usar():
         for _ in range(10):
@@ -519,6 +612,12 @@ async def salud(ctx):
 
     ok(l3 <= l2 * 1.2 + 20, f"los listeners se estabilizan ({l2} → {l3})")
     ok(n3 <= n2 * 1.2 + 200, f"los nodos del DOM se estabilizan ({n2} → {n3})")
+    # Y el DOM vivo, que es el que de verdad importa y no depende del
+    # recolector: tiene que quedarse clavado.
+    vivos = await pg.evaluate("document.querySelectorAll('*').length")
+    await usar()
+    vivos2 = await pg.evaluate("document.querySelectorAll('*').length")
+    ok(vivos2 <= vivos + 5, f"los elementos vivos no crecen ({vivos} → {vivos2})")
 
     ms = await pg.evaluate(
         "() => { const t=performance.now(); for(let i=0;i<20;i++) renderExercises(); return (performance.now()-t)/20; }")
@@ -538,7 +637,8 @@ async def main():
                 locale="es-ES", timezone_id="Europe/Madrid")
 
         for prueba in (arranque, rutina, bloques, emparejar, descansos,
-                       dominadas_sueltas, unidades, lastre_dominadas,
+                       dominadas_sueltas, unidades, lastre_dominadas, modo_dominadas,
+                       arranque_en_frio,
                        bloqueo, interfaz, salud):
             ctx = await ctx_nuevo()
             try:
