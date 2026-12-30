@@ -356,7 +356,15 @@ async def unidades(ctx):
 async def lastre_dominadas(ctx):
     grupo("LASTRE DE DOMINADAS")
     pg, errs = await nueva_pagina(ctx)
-    await pg.evaluate("showScreen('entreno'); selectDay('viernes')")
+    # El primer viernes de cada mes la tarjeta de DOMINADAS es el test de reps
+    # máximas y no tiene lastre, así que la prueba se planta en un viernes que
+    # no sea el primero. Sin esto fallaba sola según la semana en que se
+    # ejecutara (el 1 de enero de 2027, por ejemplo, es primer viernes).
+    await pg.evaluate("""() => {
+        showScreen('entreno'); selectDay('viernes');
+        document.getElementById('session-date').value = '2027-01-15';
+        onDateChange();
+    }""")
     await pg.wait_for_timeout(700)
     campos = lambda: pg.evaluate(
         """() => document.querySelectorAll('#'+CSS.escape(safeId('DOMINADAS'))+' [data-field="lastre"]').length""")
