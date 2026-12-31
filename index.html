@@ -3174,7 +3174,7 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
    ============================================================ */
 
 // ─── VERSIÓN Y BACKUPS ───────────────────────────────────────────
-const APP_VERSION = 46;
+const APP_VERSION = 47;
 // Cuándo se actualizó ESTA instalación. Antes era una constante que había
 // que tocar a mano en cada subida; se quedaba pillada en cuanto a uno se le
 // olvidaba. Ahora se marca sola: al arrancar con una APP_VERSION distinta a
@@ -3194,26 +3194,10 @@ function pedirAlmacenamientoPersistente() {
       .catch(() => {});
   } catch {}
 }
-function marcarActualizacion() {
-  try {
-    const prev = localStorage.getItem("gt_app_ver");
-    if (prev !== String(APP_VERSION)) {
-      localStorage.setItem("gt_app_ver", String(APP_VERSION));
-      localStorage.setItem("gt_updated_at", String(Date.now()));
-    }
-  } catch {}
-}
-function appUpdatedLabel() {
-  try {
-    const t = parseInt(localStorage.getItem("gt_updated_at") || "0", 10);
-    if (!t) return "—";
-    const d = new Date(t), hoy = new Date();
-    const mismoDia = d.toDateString() === hoy.toDateString();
-    const hora = d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
-    if (mismoDia) return "hoy " + hora;
-    return d.toLocaleDateString("es-ES", { day: "numeric", month: "short" }) + " " + hora;
-  } catch { return "—"; }
-}
+// Aquí vivían marcarActualizacion() y appUpdatedLabel(), que apuntaban
+// cuándo había entrado una versión nueva para mostrarlo en Ajustes. La
+// fecha salió de las cuatro apps el 31/12/2026: ahora solo se enseña el
+// número de versión, que es lo que de verdad se miraba.
 
 const IDB_NAME = "gymtracker_backups_db";
 const IDB_STORE = "snapshots";
@@ -8103,7 +8087,6 @@ if (!localStorage.getItem("gt_backup_antes_autoguardado")) {
   writeBackupSnapshot("antes-de-autoguardado");
   localStorage.setItem("gt_backup_antes_autoguardado", "1");
 }
-marcarActualizacion();
 pedirAlmacenamientoPersistente();
 setupSettGroups();
 setupFisicoCards();
@@ -8122,7 +8105,7 @@ renderMacroObjSettings();
 checkExportReminder();
 
 const luEl = document.getElementById("app-last-updated");
-if (luEl) luEl.textContent = `Actualizado · ${appUpdatedLabel()}`;
+if (luEl) luEl.textContent = "v" + APP_VERSION;
 
 // ─── SERVICE WORKER ───────────────────────────────────────────
 if ("serviceWorker" in navigator) {
