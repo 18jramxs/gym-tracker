@@ -343,82 +343,72 @@ async def unidades(ctx):
     await pg.close()
 
 
-async def carbos_hasta_completar(ctx):
-    """Con kcal objetivo puestas, los carbos no tienen rango: son exactamente
-    lo que falta para llegar a las kcal después de la proteína y la grasa que
-    se han comido ESE DÍA. Así que el objetivo cambia de un día a otro, y eso
-    es justo lo que se comprueba."""
-    grupo("CARBOS HASTA COMPLETAR")
+async def carbos_sin_objetivo(ctx):
+    """Los carbos se apuntan y se ven, y nada más: no tienen objetivo, ni
+    rango, ni fila en Ajustes, ni barra de colores. Lo único que importa es
+    que el número se guarde y se lea."""
+    grupo("CARBOS SIN OBJETIVO")
     pg, errs = await nueva_pagina(ctx)
 
     HOY = "2027-01-01"
-    await pg.evaluate("""(hoy) => {
+    AYER = "2026-12-31"
+    await pg.evaluate("""(d) => {
         const f = getFisico();
-        f.pesos = { [hoy]: 76.8 };
+        f.pesos = { [d.hoy]: 76.8 };
         f.macroObj = { p: {min:1.6, max:2.2}, g: {min:0.8, max:1.0} };
-        f.macros = { [hoy]: { p: 140, g: 70, c: 500 } };
-        delete f.kcalObj;
+        f.macros = { [d.hoy]: { p: 140, g: 70, c: 500 }, [d.ayer]: { p: 130, g: 65, c: 460 } };
         saveFisico(f);
-    }""", HOY)
+    }""", {"hoy": HOY, "ayer": AYER})
     await pg.evaluate("showScreen('ajustes'); renderMacroObjSettings()")
     await pg.wait_for_timeout(300)
 
-    # Sin kcal objetivo nada cambia: los carbos se teclean como siempre
-    # Se mira si se VE, no solo el atributo: display:flex le gana a hidden y
-    # los campos seguían pintados con la prueba en verde.
-    visible = "() => getComputedStyle(document.getElementById('macroobj-c-inputs')).display !== 'none'"
-    ok(await pg.evaluate(visible), "sin kcal objetivo los carbos se teclean")
-    ok(await pg.evaluate("() => document.getElementById('macroobj-c-auto').hidden"),
-       "sin kcal objetivo no sale la etiqueta")
+    # En Ajustes no hay ni fila de carbos ni de kcal objetivo
+    for idf in ["macroobj-c-min", "macroobj-c-max", "macroobj-c-total", "macroobj-kcal"]:
+        ok(await pg.evaluate(f"() => document.getElementById('{idf}') === null"),
+           f"en Ajustes ya no existe {idf}")
+    filas = await pg.evaluate("""() => [...document.querySelectorAll('.macroobj-name')].map(e => e.textContent.trim())""")
+    ok(filas == ["Proteína", "Grasa"], "Ajustes deja solo proteína y grasa", str(filas))
 
-    # Con kcal objetivo: fuera los campos, fuera el rango
-    await pg.evaluate("updateKcalObjInput('3200')")
-    await pg.wait_for_timeout(300)
-    ok(await pg.evaluate("() => getKcalObj() === 3200"), "las kcal objetivo se guardan")
-    ok(not await pg.evaluate(visible), "con kcal desaparecen los dos campos de carbos")
-    tag = await pg.evaluate("""() => { const e = document.getElementById('macroobj-c-auto');
-        return e.hidden ? null : e.textContent.trim(); }""")
-    ok(tag == "hasta completar", "y sale la etiqueta 'hasta completar'", str(tag))
-    color = await pg.evaluate("""() => getComputedStyle(document.getElementById('macroobj-c-auto')).color""")
-    ok(color.startswith("rgb(255, 255, 255") or color.startswith("rgba(255, 255, 255"),
-       "la etiqueta va en blanco, no en verde", color)
+    # Proteína y grasa siguen con su rango intacto
+    for key, esp in [("p", "123–169 g"), ("g", "61–77 g")]:
+        t = await pg.evaluate(f"() => document.getElementById('macroobj-{key}-total').textContent")
+        ok(esp in t, f"el rango de {key} se sigue viendo", t)
 
-    # El objetivo del día: (3200 − 140·4 − 70·9) / 4 = 502,5
-    r = await pg.evaluate("(h) => carbObjetivo(3200, getFisico().macros[h])", HOY)
-    ok(abs(r["g"] - 502.5) < 0.01, f"objetivo del día {r['g']:.1f} g", "esperado 502,5")
-    ok("min" not in r and "max" not in r, "y no hay rango, solo un número")
+    # Los carbos nunca tienen rango, se ponga lo que se ponga
+    ok(await pg.evaluate("() => macroRangeGramos('c', getMacroObj(), 76.8) === null"),
+       "los carbos no tienen rango")
+    ok(await pg.evaluate("""() => macroRangeGramos('c', {c:{min:5,max:7}}, 76.8) === null"""),
+       "ni aunque quedara uno guardado de antes")
 
-    # Comer más proteína ese día deja menos carbos
-    await pg.evaluate("""(h) => { const f = getFisico(); f.macros[h].p = 170; saveFisico(f); }""", HOY)
-    r2 = await pg.evaluate("(h) => carbObjetivo(3200, getFisico().macros[h])", HOY)
-    ok(abs(r2["g"] - 472.5) < 0.01, f"con 30 g más de proteína bajan a {r2['g']:.1f} g", "esperado 472,5")
-    ok(r2["g"] < r["g"], "el objetivo se mueve con lo que comes")
-    await pg.evaluate("""(h) => { const f = getFisico(); f.macros[h].p = 140; saveFisico(f); }""", HOY)
-
-    # La fila de la tarjeta lo dice con esas palabras
+    # El número del día se guarda y se lee
     fila = await pg.evaluate("""(h) => {
         const row = computeMacroRowsData('hoy', h).find(r => r.key === 'c');
-        return { txt: macroRangeRowHtml(row, 'Carbohidratos'), obj: row.range && row.range.objetivo };
+        return { avg: row.avg, range: row.range, html: macroRangeRowHtml(row, 'Carbohidratos') };
     }""", HOY)
-    ok(abs(fila["obj"] - 502.5) < 0.01, "la tarjeta usa el objetivo del día")
-    ok("hasta completar" in fila["txt"], "y lo llama 'hasta completar'")
-    ok("–" not in fila["txt"].split("hasta completar")[1][:20], "sin pintar ningún rango")
+    ok(fila["avg"] == 500, f"los carbos del día salen: {fila['avg']} g")
+    ok(fila["range"] is None, "y sin objetivo ninguno")
+    ok("500" in fila["html"], "el número se pinta en la fila")
+    ok("macro-range-track" not in fila["html"], "sin barra de rango")
+    ok("macro-range-zone" not in fila["html"], "sin zona verde ni ámbar")
 
-    # Sin la proteína y la grasa del día no hay nada que completar
-    await pg.evaluate("""(h) => { const f = getFisico(); delete f.macros[h].g; saveFisico(f); }""", HOY)
-    sin = await pg.evaluate("(h) => computeMacroRowsData('hoy', h).find(r => r.key === 'c').range", HOY)
-    ok(sin is None, "sin la grasa del día no hay objetivo de carbos")
-    await pg.evaluate("""(h) => { const f = getFisico(); f.macros[h].g = 70; saveFisico(f); }""", HOY)
+    # En un periodo sale la media y de cuántos días
+    per = await pg.evaluate("""(h) => {
+        const row = computeMacroRowsData('7d', h).find(r => r.key === 'c');
+        return { avg: row.avg, days: row.days, html: macroRangeRowHtml(row, 'Carbohidratos') };
+    }""", HOY)
+    ok(abs(per["avg"] - 480) < 0.01, f"media de 7 días: {per['avg']} g", "esperado 480")
+    ok(per["days"] == 2, "contando los 2 días apuntados")
+    ok("media de 2 días" in per["html"], "y lo dice en la fila", per["html"][-90:])
 
-    # Kcal que no dan ni para la proteína y la grasa
-    mal = await pg.evaluate("() => carbObjetivo(900, { p: 140, g: 70 })")
-    ok("motivo" in mal, "con kcal que no llegan no se inventa un número", str(mal))
+    # Proteína y grasa sí conservan su barra
+    hp = await pg.evaluate("(h) => macroRangeRowHtml(computeMacroRowsData('hoy', h).find(r => r.key === 'p'), 'Proteína')", HOY)
+    ok("macro-range-zone" in hp, "la proteína sí mantiene su barra")
 
-    # Quitar las kcal devuelve los carbos a mano
-    await pg.evaluate("updateKcalObjInput('')")
-    await pg.wait_for_timeout(250)
-    ok(await pg.evaluate("() => getKcalObj() === null"), "vaciar el campo quita las kcal")
-    ok(await pg.evaluate(visible), "y los carbos vuelven a teclearse")
+    # Un día sin apuntar no inventa nada
+    vacio = await pg.evaluate("() => computeMacroRowsData('hoy', '2027-03-15').find(r => r.key === 'c')")
+    ok(vacio["avg"] is None, "un día sin apuntar sale vacío")
+    ok("—" in await pg.evaluate("() => macroRangeRowHtml({key:'c', range:null, avg:null, days:0, isAvg:false}, 'Carbohidratos')"),
+       "y se pinta con una raya, no con un cero")
 
     ok(not errs, "sin errores", str(errs[:2]))
     await pg.close()
@@ -740,7 +730,7 @@ async def main():
 
         for prueba in (arranque, rutina, bloques, emparejar, descansos,
                        dominadas_sueltas, unidades, lastre_dominadas, modo_dominadas,
-                       carbos_hasta_completar, arranque_en_frio,
+                       carbos_sin_objetivo, arranque_en_frio,
                        bloqueo, interfaz, salud):
             ctx = await ctx_nuevo()
             try:

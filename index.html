@@ -1270,21 +1270,10 @@ body::after {
 .macroobj-row:first-of-type { border-top: none; }
 .macroobj-name { display: block; font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 8px; }
 .macroobj-inputs { display: flex; align-items: center; gap: 8px; }
-/* display:flex le gana al atributo hidden, así que hay que decirlo aparte. */
-.macroobj-inputs[hidden] { display: none; }
 .macroobj-input { width: 60px; text-align: center; flex-shrink: 0; }
 .macroobj-dash { color: var(--text-3); flex-shrink: 0; }
 .macroobj-unit { font-size: 11px; color: var(--text-3); font-family: var(--font-mono); margin-left: 2px; }
 .macroobj-total { font-size: 11px; color: var(--text-3); font-family: var(--font-mono); margin-top: 7px; }
-.macroobj-input-wide { width: 84px; }
-/* Etiqueta de la fila de carbos cuando el objetivo lo calcula la app a
-   partir de las kcal, en vez de teclearlo a mano. */
-.macroobj-auto {
-  display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 100px;
-  font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
-  color: var(--text); background: rgba(255,255,255,0.07); border: 1px solid var(--border);
-  vertical-align: 1px;
-}
 
 /* Etapa badge */
 .etapa-badge {
@@ -2953,15 +2942,6 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
   <div class="sett-group">
     <div class="sett-group-title">Objetivos de macros</div>
     <div class="macroobj-row">
-      <span class="macroobj-name">Calorías objetivo</span>
-      <div class="macroobj-inputs">
-        <label class="sr-only" for="macroobj-kcal">Calorías objetivo del día</label>
-        <input class="ex-input macroobj-input macroobj-input-wide" type="number" step="50" min="0" id="macroobj-kcal" placeholder="kcal" onchange="updateKcalObjInput(this.value)">
-        <span class="macroobj-unit">kcal/día</span>
-      </div>
-      <div class="macroobj-total" id="macroobj-kcal-total"></div>
-    </div>
-    <div class="macroobj-row">
       <span class="macroobj-name">Proteína</span>
       <div class="macroobj-inputs">
         <label class="sr-only" for="macroobj-p-min">Proteína mínima en g/kg</label>
@@ -2972,18 +2952,6 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
         <span class="macroobj-unit">g/kg</span>
       </div>
       <div class="macroobj-total" id="macroobj-p-total"></div>
-    </div>
-    <div class="macroobj-row">
-      <span class="macroobj-name">Carbohidratos<span class="macroobj-auto" id="macroobj-c-auto" hidden>hasta completar</span></span>
-      <div class="macroobj-inputs" id="macroobj-c-inputs">
-        <label class="sr-only" for="macroobj-c-min">Carbohidratos mínimos en g/kg</label>
-        <input class="ex-input macroobj-input" type="number" step="0.1" min="0" id="macroobj-c-min" placeholder="mín" onchange="updateMacroObjInput('c','min',this.value)">
-        <span class="macroobj-dash">–</span>
-        <label class="sr-only" for="macroobj-c-max">Carbohidratos máximos en g/kg</label>
-        <input class="ex-input macroobj-input" type="number" step="0.1" min="0" id="macroobj-c-max" placeholder="máx" onchange="updateMacroObjInput('c','max',this.value)">
-        <span class="macroobj-unit">g/kg</span>
-      </div>
-      <div class="macroobj-total" id="macroobj-c-total"></div>
     </div>
     <div class="macroobj-row">
       <span class="macroobj-name">Grasa</span>
@@ -3194,7 +3162,7 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
    ============================================================ */
 
 // ─── VERSIÓN Y BACKUPS ───────────────────────────────────────────
-const APP_VERSION = 49;
+const APP_VERSION = 50;
 // Cuándo se actualizó ESTA instalación. Antes era una constante que había
 // que tocar a mano en cada subida; se quedaba pillada en cuanto a uno se le
 // olvidaba. Ahora se marca sola: al arrancar con una APP_VERSION distinta a
@@ -6420,45 +6388,26 @@ function saveMedidas() {
   showToast("Medidas guardadas", "ok");
 }
 // ─── MACROS: OBJETIVOS Y TRACKER ─────────────────────────────────
-// f.kcalObj = kcal/día objetivo (opcional). Si está puesto, los carbos dejan
-// de teclearse y los calcula carbDerivado() como el resto de las kcal.
-// f.macroObj = { p: {min,max}, c: {…}, g: {…} } en g/kg — los define el
+// f.macroObj = { p: {min,max}, g: {min,max} } en g/kg — los define el
 // usuario en Ajustes, nunca hay un valor por defecto (ver prompt). Los
 // gramos totales se recalculan siempre contra el peso MÁS RECIENTE
 // (f.pesos), nunca se guardan ya convertidos, para que al registrar un
 // peso nuevo el rango se mueva solo sin tocar nada más.
+// Los carbos NO están aquí: no tienen objetivo, solo se apuntan.
 function getMacroObj() { const f = getFisico(); return f.macroObj || {}; }
-function getKcalObj() { const f = getFisico(); const v = f.kcalObj; return typeof v === "number" && isFinite(v) && v > 0 ? v : null; }
 function pesoMasReciente(f) { const pesos = f.pesos || {}; const lw = Object.keys(pesos).sort().reverse()[0]; return lw ? pesos[lw] : null; }
 function fmtGkg(n) { return String(n).replace(".", ","); }
 
 // ─── CARBOS: LO QUE QUEDA ───────────────────────────────────────
-// Los carbos no tienen rango y no se teclean. Son exactamente lo que falta
-// para llegar a las kcal objetivo después de pagar la proteína y la grasa
-// que SE HAN COMIDO ESE DÍA:
-//
-//   carbos = (kcal − proteína·4 − grasa·9) / 4
-//
-// Por eso el objetivo no es un número fijo: cambia cada día según lo que
-// hayas comido de las otras dos. Un día que te pases de proteína te tocan
-// menos carbos, y al revés. Hace falta tener apuntadas la proteína y la
-// grasa del día; sin ellas no hay nada que completar.
-// Devuelve { g } o { motivo } explicando qué falta.
-function carbObjetivo(kcal, m) {
-  if (kcal == null) return { motivo: "sin kcal objetivo" };
-  if (!m || m.p == null || m.g == null) return { motivo: "falta apuntar la proteína y la grasa del día" };
-  const resto = (kcal - m.p * 4 - m.g * 9) / 4;
-  if (resto <= 0) return { motivo: "la proteína y la grasa ya se comen todas las kcal" };
-  return { g: resto };
-}
-// Margen en gramos dentro del cual se da por bueno el objetivo de carbos.
-// No es un rango objetivo: es la tolerancia de pesar comida en una báscula.
-const CARB_TOLERANCIA_G = 15;
+// Los CARBOS no tienen objetivo, a propósito: son lo que quede una vez
+// cubiertas la proteína y la grasa. No hay rango que teclear ni número al
+// que llegar, así que macroRangeGramos devuelve siempre null para ellos y su
+// fila sale sin barra, solo con los gramos del día. Por eso tampoco están en
+// Ajustes: solo proteína y grasa.
 // Rango objetivo en gramos para un macro, o null si no hay objetivo definido
 // o no hay peso registrado con el que calcularlo — nunca se inventa un rango.
-// Los carbos NO pasan por aquí cuando hay kcal objetivo: los resuelve
-// computeMacroRowsData día a día, porque dependen de lo comido.
 function macroRangeGramos(key, obj, pesoActual) {
+  if (key === "c") return null;
   const o = obj[key];
   if (!o || (o.min == null && o.max == null) || pesoActual == null) return null;
   return {
@@ -6469,34 +6418,11 @@ function macroRangeGramos(key, obj, pesoActual) {
 function renderMacroObjSettings() {
   const obj = getMacroObj();
   const pesoActual = pesoMasReciente(getFisico());
-  const kcal = getKcalObj();
-
-  // Fila de kcal objetivo
-  const kEl = document.getElementById("macroobj-kcal");
-  if (kEl) kEl.value = kcal != null ? kcal : "";
-  const kTot = document.getElementById("macroobj-kcal-total");
-  if (kTot) kTot.textContent = kcal == null
-    ? "Sin kcal objetivo: los carbos se teclean a mano"
-    : "Los carbos salen de aquí: kcal menos proteína y grasa";
-
-  // Con kcal objetivo los carbos no tienen rango ni se teclean: se esconden
-  // los dos campos y queda solo la etiqueta.
-  const autoCarb = kcal != null;
-  const autoTag = document.getElementById("macroobj-c-auto");
-  if (autoTag) autoTag.hidden = !autoCarb;
-  const cInputs = document.getElementById("macroobj-c-inputs");
-  if (cInputs) cInputs.hidden = autoCarb;
-
-  ["p","c","g"].forEach(key => {
+  // Solo proteína y grasa: los carbos no llevan objetivo (ver arriba).
+  ["p","g"].forEach(key => {
     const o = obj[key] || {};
     const minEl = document.getElementById(`macroobj-${key}-min`), maxEl = document.getElementById(`macroobj-${key}-max`);
     const totalEl = document.getElementById(`macroobj-${key}-total`);
-
-    if (key === "c" && autoCarb) {
-      if (totalEl) totalEl.textContent = "Cada día, lo que falte para llegar a las kcal";
-      return;
-    }
-
     if (minEl) minEl.value = o.min != null ? o.min : "";
     if (maxEl) maxEl.value = o.max != null ? o.max : "";
     if (!totalEl) return;
@@ -6527,21 +6453,6 @@ function updateMacroObjInput(key, bound, val) {
   renderMacroObjSettings();
   renderMacrosCard();
 }
-// Las kcal objetivo del día. Vaciar el campo devuelve los carbos a mano: no
-// se borra lo que hubiera tecleado antes en esa fila, sigue ahí guardado.
-function updateKcalObjInput(val) {
-  const f = getFisico();
-  if (val === "") {
-    delete f.kcalObj;
-  } else {
-    const n = parseFloat(val);
-    if (!isFinite(n) || n <= 0) { showToast("Valor inválido"); renderMacroObjSettings(); return; }
-    f.kcalObj = n;
-  }
-  saveFisico(f);
-  renderMacroObjSettings();
-  renderMacrosCard();
-}
 // Rango de fechas (inclusive) para los periodos promediados del tracker,
 // anclado a la fecha seleccionada en la tarjeta de Calorías — igual
 // convención "rolling" que getStartDate() para el resto de Físico.
@@ -6560,18 +6471,10 @@ function computeMacroRowsData(periodo, fecha) {
   const obj = f.macroObj || {};
   const macros = f.macros || {};
   const pesoActual = pesoMasReciente(f);
-  const kcal = getKcalObj();
   const dates = periodo === "hoy" ? [fecha] : periodDatesFor(periodo, fecha);
   return ["p","c","g"].map(key => {
-    let range = macroRangeGramos(key, obj, pesoActual);
-    // Los carbos con kcal objetivo no llevan rango: el objetivo de cada día
-    // sale de la proteína y la grasa de ESE día, así que en un periodo lo
-    // que se enseña es la media de los objetivos de los días apuntados.
-    if (key === "c" && kcal != null) {
-      let s = 0, n = 0;
-      dates.forEach(ds => { const r = carbObjetivo(kcal, macros[ds]); if (r.g != null) { s += r.g; n++; } });
-      range = n ? { objetivo: s / n } : null;
-    }
+    // Para los carbos esto es siempre null: se apuntan y se ven, sin objetivo.
+    const range = macroRangeGramos(key, obj, pesoActual);
     if (periodo === "hoy") {
       const m = macros[fecha];
       const v = m && m[key] != null ? m[key] : null;
@@ -6585,14 +6488,16 @@ function computeMacroRowsData(periodo, fecha) {
 function macroRangeRowHtml(row, name) {
   const { range, avg, days, isAvg } = row;
   const valTxt = avg != null ? Math.round(avg) : "—";
+  // Sin objetivo (los carbos, siempre) no hay barra ni verde ni ámbar: el
+  // número apuntado y ya. En un periodo se dice de cuántos días es la media,
+  // que es lo único que añade algo sin inventarse una meta.
   if (!range) {
-    return `<div class="macro-range-row"><div class="macro-range-hdr"><span class="macro-range-name">${name}</span><span class="macro-val">${valTxt}<small>g</small></span></div></div>`;
+    const sub = isAvg
+      ? `<div class="macro-range-sub">${days ? `media de ${days} día${days === 1 ? "" : "s"}` : "sin datos en el periodo"}</div>`
+      : "";
+    return `<div class="macro-range-row"><div class="macro-range-hdr"><span class="macro-range-name">${name}</span><span class="macro-val">${valTxt}<small>g</small></span></div>${sub}</div>`;
   }
-  // Objetivo exacto (carbos con kcal): no hay rango que pintar, sino una
-  // diana con el margen de pesar la comida a los lados.
-  const esObjetivo = range.objetivo != null;
-  const min = esObjetivo ? range.objetivo - CARB_TOLERANCIA_G : range.min;
-  const max = esObjetivo ? range.objetivo + CARB_TOLERANCIA_G : range.max;
+  const { min, max } = range;
   let state = "";
   if (avg != null) {
     const inRange = (min == null || avg >= min) && (max == null || avg <= max);
@@ -6605,8 +6510,7 @@ function macroRangeRowHtml(row, name) {
   const zoneLeft = (zoneMin / scaleMax) * 100;
   const zoneWidth = ((zoneMax - zoneMin) / scaleMax) * 100;
   const markerLeft = avg != null ? Math.min(100, (avg / scaleMax) * 100) : null;
-  const rangeTxt = esObjetivo ? `hasta completar · ${Math.round(range.objetivo)} g`
-                 : min != null && max != null ? `${Math.round(min)}–${Math.round(max)} g`
+  const rangeTxt = min != null && max != null ? `${Math.round(min)}–${Math.round(max)} g`
                  : min != null ? `desde ${Math.round(min)} g`
                  : `hasta ${Math.round(max)} g`;
   const subTxt = isAvg ? (days ? `${rangeTxt} · media de ${days} día${days === 1 ? "" : "s"}` : `${rangeTxt} · sin datos en el periodo`) : rangeTxt;
