@@ -343,83 +343,82 @@ async def unidades(ctx):
     await pg.close()
 
 
-async def carbos_derivados(ctx):
-    """Con kcal objetivo puestas, los carbos dejan de teclearse: son lo que
-    queda después de pagar proteína y grasa. El rango sale INVERTIDO (el
-    máximo de carbos se calcula con los mínimos de las otras dos), así que se
-    comprueba la aritmética exacta, no solo que salga un número."""
-    grupo("CARBOS DERIVADOS DE LAS KCAL")
+async def carbos_hasta_completar(ctx):
+    """Con kcal objetivo puestas, los carbos no tienen rango: son exactamente
+    lo que falta para llegar a las kcal después de la proteína y la grasa que
+    se han comido ESE DÍA. Así que el objetivo cambia de un día a otro, y eso
+    es justo lo que se comprueba."""
+    grupo("CARBOS HASTA COMPLETAR")
     pg, errs = await nueva_pagina(ctx)
 
-    PESO = 76.8
-    await pg.evaluate("""(peso) => {
+    HOY = "2027-01-01"
+    await pg.evaluate("""(hoy) => {
         const f = getFisico();
-        f.pesos = { "2027-01-01": peso };
+        f.pesos = { [hoy]: 76.8 };
         f.macroObj = { p: {min:1.6, max:2.2}, g: {min:0.8, max:1.0} };
+        f.macros = { [hoy]: { p: 140, g: 70, c: 500 } };
         delete f.kcalObj;
         saveFisico(f);
-    }""", PESO)
+    }""", HOY)
     await pg.evaluate("showScreen('ajustes'); renderMacroObjSettings()")
     await pg.wait_for_timeout(300)
 
-    # Sin kcal objetivo: los carbos se teclean como siempre
-    ok(await pg.evaluate("() => !document.getElementById('macroobj-c-min').disabled"),
-       "sin kcal objetivo los carbos se teclean")
+    # Sin kcal objetivo nada cambia: los carbos se teclean como siempre
+    # Se mira si se VE, no solo el atributo: display:flex le gana a hidden y
+    # los campos seguían pintados con la prueba en verde.
+    visible = "() => getComputedStyle(document.getElementById('macroobj-c-inputs')).display !== 'none'"
+    ok(await pg.evaluate(visible), "sin kcal objetivo los carbos se teclean")
     ok(await pg.evaluate("() => document.getElementById('macroobj-c-auto').hidden"),
        "sin kcal objetivo no sale la etiqueta")
-    ok(await pg.evaluate("() => macroRangeGramos('c', getMacroObj(), 76.8) === null"),
-       "sin kcal ni carbos tecleados no hay rango")
 
-    # Con kcal objetivo: calculados y bloqueados
+    # Con kcal objetivo: fuera los campos, fuera el rango
     await pg.evaluate("updateKcalObjInput('3200')")
     await pg.wait_for_timeout(300)
     ok(await pg.evaluate("() => getKcalObj() === 3200"), "las kcal objetivo se guardan")
-    ok(await pg.evaluate("() => document.getElementById('macroobj-c-min').disabled"),
-       "con kcal los carbos se bloquean")
-    ok(not await pg.evaluate("() => document.getElementById('macroobj-c-auto').hidden"),
-       "y sale la etiqueta de automático")
+    ok(not await pg.evaluate(visible), "con kcal desaparecen los dos campos de carbos")
+    tag = await pg.evaluate("""() => { const e = document.getElementById('macroobj-c-auto');
+        return e.hidden ? null : e.textContent.trim(); }""")
+    ok(tag == "hasta completar", "y sale la etiqueta 'hasta completar'", str(tag))
+    color = await pg.evaluate("""() => getComputedStyle(document.getElementById('macroobj-c-auto')).color""")
+    ok(color.startswith("rgb(255, 255, 255") or color.startswith("rgba(255, 255, 255"),
+       "la etiqueta va en blanco, no en verde", color)
 
-    r = await pg.evaluate("() => macroRangeGramos('c', getMacroObj(), 76.8)")
-    # máx = (3200 − 1,6·76,8·4 − 0,8·76,8·9) / 4 = 538,88
-    # mín = (3200 − 2,2·76,8·4 − 1,0·76,8·9) / 4 = 458,24
-    ok(abs(r["max"] - 538.88) < 0.01, f"máximo de carbos {r['max']:.2f} g", "esperado 538,88")
-    ok(abs(r["min"] - 458.24) < 0.01, f"mínimo de carbos {r['min']:.2f} g", "esperado 458,24")
-    ok(r["min"] < r["max"], "el rango no sale del revés")
+    # El objetivo del día: (3200 − 140·4 − 70·9) / 4 = 502,5
+    r = await pg.evaluate("(h) => carbObjetivo(3200, getFisico().macros[h])", HOY)
+    ok(abs(r["g"] - 502.5) < 0.01, f"objetivo del día {r['g']:.1f} g", "esperado 502,5")
+    ok("min" not in r and "max" not in r, "y no hay rango, solo un número")
 
-    # Las kcal del rango cuadran con el objetivo por los dos extremos
-    for lado, pg_kg, gr_kg, carb in (("mín", 1.6, 0.8, r["max"]), ("máx", 2.2, 1.0, r["min"])):
-        kcal = pg_kg * PESO * 4 + gr_kg * PESO * 9 + carb * 4
-        ok(abs(kcal - 3200) < 0.01, f"por el extremo {lado} suman 3.200 kcal", f"{kcal:.1f}")
+    # Comer más proteína ese día deja menos carbos
+    await pg.evaluate("""(h) => { const f = getFisico(); f.macros[h].p = 170; saveFisico(f); }""", HOY)
+    r2 = await pg.evaluate("(h) => carbObjetivo(3200, getFisico().macros[h])", HOY)
+    ok(abs(r2["g"] - 472.5) < 0.01, f"con 30 g más de proteína bajan a {r2['g']:.1f} g", "esperado 472,5")
+    ok(r2["g"] < r["g"], "el objetivo se mueve con lo que comes")
+    await pg.evaluate("""(h) => { const f = getFisico(); f.macros[h].p = 140; saveFisico(f); }""", HOY)
 
-    # Cambiar la proteína mueve los carbos sin tocar nada más
-    await pg.evaluate("updateMacroObjInput('p','max','2.0')")
-    await pg.wait_for_timeout(250)
-    r2 = await pg.evaluate("() => macroRangeGramos('c', getMacroObj(), 76.8)")
-    ok(r2["min"] > r["min"], "bajar el techo de proteína sube el suelo de carbos")
-    ok(abs(r2["max"] - r["max"]) < 0.01, "y no toca el techo de carbos")
-    await pg.evaluate("updateMacroObjInput('p','max','2.2')")
+    # La fila de la tarjeta lo dice con esas palabras
+    fila = await pg.evaluate("""(h) => {
+        const row = computeMacroRowsData('hoy', h).find(r => r.key === 'c');
+        return { txt: macroRangeRowHtml(row, 'Carbohidratos'), obj: row.range && row.range.objetivo };
+    }""", HOY)
+    ok(abs(fila["obj"] - 502.5) < 0.01, "la tarjeta usa el objetivo del día")
+    ok("hasta completar" in fila["txt"], "y lo llama 'hasta completar'")
+    ok("–" not in fila["txt"].split("hasta completar")[1][:20], "sin pintar ningún rango")
 
-    # Kcal imposibles: se dice por qué, no se inventa un número
-    await pg.evaluate("updateKcalObjInput('900')")
-    await pg.wait_for_timeout(250)
-    ok(await pg.evaluate("() => macroRangeGramos('c', getMacroObj(), 76.8) === null"),
-       "con kcal que no llegan no hay rango de carbos")
-    txt = await pg.evaluate("() => document.getElementById('macroobj-c-total').textContent")
-    ok("No se puede calcular" in txt, "y se explica por qué", txt)
+    # Sin la proteína y la grasa del día no hay nada que completar
+    await pg.evaluate("""(h) => { const f = getFisico(); delete f.macros[h].g; saveFisico(f); }""", HOY)
+    sin = await pg.evaluate("(h) => computeMacroRowsData('hoy', h).find(r => r.key === 'c').range", HOY)
+    ok(sin is None, "sin la grasa del día no hay objetivo de carbos")
+    await pg.evaluate("""(h) => { const f = getFisico(); f.macros[h].g = 70; saveFisico(f); }""", HOY)
 
-    # Sin rango de grasa tampoco se puede cerrar el de carbos
-    await pg.evaluate("updateKcalObjInput('3200'); updateMacroObjInput('g','max','')")
-    await pg.wait_for_timeout(250)
-    ok(await pg.evaluate("() => macroRangeGramos('c', getMacroObj(), 76.8) === null"),
-       "sin el techo de grasa no hay rango de carbos")
-    await pg.evaluate("updateMacroObjInput('g','max','1.0')")
+    # Kcal que no dan ni para la proteína y la grasa
+    mal = await pg.evaluate("() => carbObjetivo(900, { p: 140, g: 70 })")
+    ok("motivo" in mal, "con kcal que no llegan no se inventa un número", str(mal))
 
     # Quitar las kcal devuelve los carbos a mano
     await pg.evaluate("updateKcalObjInput('')")
     await pg.wait_for_timeout(250)
     ok(await pg.evaluate("() => getKcalObj() === null"), "vaciar el campo quita las kcal")
-    ok(await pg.evaluate("() => !document.getElementById('macroobj-c-min').disabled"),
-       "y los carbos vuelven a teclearse")
+    ok(await pg.evaluate(visible), "y los carbos vuelven a teclearse")
 
     ok(not errs, "sin errores", str(errs[:2]))
     await pg.close()
@@ -741,7 +740,7 @@ async def main():
 
         for prueba in (arranque, rutina, bloques, emparejar, descansos,
                        dominadas_sueltas, unidades, lastre_dominadas, modo_dominadas,
-                       carbos_derivados, arranque_en_frio,
+                       carbos_hasta_completar, arranque_en_frio,
                        bloqueo, interfaz, salud):
             ctx = await ctx_nuevo()
             try:
