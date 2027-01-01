@@ -1274,6 +1274,16 @@ body::after {
 .macroobj-dash { color: var(--text-3); flex-shrink: 0; }
 .macroobj-unit { font-size: 11px; color: var(--text-3); font-family: var(--font-mono); margin-left: 2px; }
 .macroobj-total { font-size: 11px; color: var(--text-3); font-family: var(--font-mono); margin-top: 7px; }
+.macroobj-input-wide { width: 84px; }
+/* Etiqueta de la fila de carbos cuando el rango lo calcula la app a partir
+   de las kcal objetivo, en vez de teclearlo a mano. */
+.macroobj-auto {
+  display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 100px;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--green); background: var(--green-bg); border: 1px solid rgba(182,255,46,0.3);
+  vertical-align: 1px;
+}
+.macroobj-input:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* Etapa badge */
 .etapa-badge {
@@ -2942,6 +2952,15 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
   <div class="sett-group">
     <div class="sett-group-title">Objetivos de macros</div>
     <div class="macroobj-row">
+      <span class="macroobj-name">Calorías objetivo</span>
+      <div class="macroobj-inputs">
+        <label class="sr-only" for="macroobj-kcal">Calorías objetivo del día</label>
+        <input class="ex-input macroobj-input macroobj-input-wide" type="number" step="50" min="0" id="macroobj-kcal" placeholder="kcal" onchange="updateKcalObjInput(this.value)">
+        <span class="macroobj-unit">kcal/día</span>
+      </div>
+      <div class="macroobj-total" id="macroobj-kcal-total"></div>
+    </div>
+    <div class="macroobj-row">
       <span class="macroobj-name">Proteína</span>
       <div class="macroobj-inputs">
         <label class="sr-only" for="macroobj-p-min">Proteína mínima en g/kg</label>
@@ -2954,7 +2973,7 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
       <div class="macroobj-total" id="macroobj-p-total"></div>
     </div>
     <div class="macroobj-row">
-      <span class="macroobj-name">Carbohidratos</span>
+      <span class="macroobj-name">Carbohidratos<span class="macroobj-auto" id="macroobj-c-auto" hidden>lo que queda</span></span>
       <div class="macroobj-inputs">
         <label class="sr-only" for="macroobj-c-min">Carbohidratos mínimos en g/kg</label>
         <input class="ex-input macroobj-input" type="number" step="0.1" min="0" id="macroobj-c-min" placeholder="mín" onchange="updateMacroObjInput('c','min',this.value)">
@@ -3174,7 +3193,7 @@ button.sett-group-title[aria-expanded="true"] .sett-chev { transform: rotate(90d
    ============================================================ */
 
 // ─── VERSIÓN Y BACKUPS ───────────────────────────────────────────
-const APP_VERSION = 47;
+const APP_VERSION = 48;
 // Cuándo se actualizó ESTA instalación. Antes era una constante que había
 // que tocar a mano en cada subida; se quedaba pillada en cuanto a uno se le
 // olvidaba. Ahora se marca sola: al arrancar con una APP_VERSION distinta a
@@ -6400,17 +6419,57 @@ function saveMedidas() {
   showToast("Medidas guardadas", "ok");
 }
 // ─── MACROS: OBJETIVOS Y TRACKER ─────────────────────────────────
+// f.kcalObj = kcal/día objetivo (opcional). Si está puesto, los carbos dejan
+// de teclearse y los calcula carbDerivado() como el resto de las kcal.
 // f.macroObj = { p: {min,max}, c: {…}, g: {…} } en g/kg — los define el
 // usuario en Ajustes, nunca hay un valor por defecto (ver prompt). Los
 // gramos totales se recalculan siempre contra el peso MÁS RECIENTE
 // (f.pesos), nunca se guardan ya convertidos, para que al registrar un
 // peso nuevo el rango se mueva solo sin tocar nada más.
 function getMacroObj() { const f = getFisico(); return f.macroObj || {}; }
+function getKcalObj() { const f = getFisico(); const v = f.kcalObj; return typeof v === "number" && isFinite(v) && v > 0 ? v : null; }
 function pesoMasReciente(f) { const pesos = f.pesos || {}; const lw = Object.keys(pesos).sort().reverse()[0]; return lw ? pesos[lw] : null; }
 function fmtGkg(n) { return String(n).replace(".", ","); }
+
+// ─── CARBOS DERIVADOS ───────────────────────────────────────────
+// Los carbos no se teclean: son lo que queda de las kcal objetivo después de
+// pagar la proteína y la grasa. Como esas dos son rangos, los carbos salen
+// como rango INVERTIDO: el día que comes poca proteína y poca grasa te
+// sobran más kcal para carbos, y al revés. De ahí que el máximo de carbos se
+// calcule con los MÍNIMOS de las otras dos.
+//
+//   carbMax = (kcal − pMin·peso·4 − gMin·peso·9) / 4
+//   carbMin = (kcal − pMax·peso·4 − gMax·peso·9) / 4
+//
+// Hacen falta las cuatro cotas de proteína y grasa: con una sola (p. ej. solo
+// "desde 1,6") no hay forma de cerrar el otro extremo, y preferimos no
+// enseñar un rango a medias a inventarnos la cota que falta.
+// Devuelve { min, max } en GRAMOS, o { motivo } explicando qué falta.
+function carbDerivado(obj, kcal, pesoActual) {
+  if (kcal == null) return { motivo: "sin kcal objetivo" };
+  if (pesoActual == null) return { motivo: "sin peso registrado" };
+  const p = obj.p || {}, g = obj.g || {};
+  if (p.min == null || p.max == null) return { motivo: "falta el rango de proteína" };
+  if (g.min == null || g.max == null) return { motivo: "falta el rango de grasa" };
+  const max = (kcal - p.min * pesoActual * 4 - g.min * pesoActual * 9) / 4;
+  const min = (kcal - p.max * pesoActual * 4 - g.max * pesoActual * 9) / 4;
+  // Con kcal demasiado bajas para la proteína y la grasa pedidas, el resto
+  // sale negativo: no hay carbos que repartir y el objetivo no cuadra.
+  if (max <= 0) return { motivo: "las kcal no llegan ni para la proteína y la grasa" };
+  return { min: Math.max(0, min), max };
+}
 // Rango objetivo en gramos para un macro, o null si no hay objetivo definido
 // o no hay peso registrado con el que calcularlo — nunca se inventa un rango.
+// Los carbos son la excepción: si hay kcal objetivo mandan las kcal, no lo
+// que haya tecleado a mano en esa fila.
 function macroRangeGramos(key, obj, pesoActual) {
+  if (key === "c") {
+    const kcal = getKcalObj();
+    if (kcal != null) {
+      const d = carbDerivado(obj, kcal, pesoActual);
+      return d.motivo ? null : { min: d.min, max: d.max };
+    }
+  }
   const o = obj[key];
   if (!o || (o.min == null && o.max == null) || pesoActual == null) return null;
   return {
@@ -6421,12 +6480,46 @@ function macroRangeGramos(key, obj, pesoActual) {
 function renderMacroObjSettings() {
   const obj = getMacroObj();
   const pesoActual = pesoMasReciente(getFisico());
+  const kcal = getKcalObj();
+
+  // Fila de kcal objetivo
+  const kEl = document.getElementById("macroobj-kcal");
+  if (kEl) kEl.value = kcal != null ? kcal : "";
+  const kTot = document.getElementById("macroobj-kcal-total");
+  if (kTot) kTot.textContent = kcal == null
+    ? "Sin kcal objetivo: los carbos se teclean a mano"
+    : "Los carbos salen de aquí: kcal menos proteína y grasa";
+
+  // Con kcal objetivo los carbos no se teclean, los calcula la app.
+  const autoCarb = kcal != null;
+  const autoTag = document.getElementById("macroobj-c-auto");
+  if (autoTag) autoTag.hidden = !autoCarb;
+  ["min","max"].forEach(b => {
+    const el = document.getElementById(`macroobj-c-${b}`);
+    if (el) el.disabled = autoCarb;
+  });
+
   ["p","c","g"].forEach(key => {
     const o = obj[key] || {};
     const minEl = document.getElementById(`macroobj-${key}-min`), maxEl = document.getElementById(`macroobj-${key}-max`);
+    const totalEl = document.getElementById(`macroobj-${key}-total`);
+
+    if (key === "c" && autoCarb) {
+      const d = carbDerivado(obj, kcal, pesoActual);
+      if (d.motivo) {
+        if (minEl) minEl.value = ""; if (maxEl) maxEl.value = "";
+        if (totalEl) totalEl.textContent = `No se puede calcular: ${d.motivo}`;
+      } else {
+        const minG = Math.round(d.min), maxG = Math.round(d.max);
+        if (minEl) minEl.value = (d.min / pesoActual).toFixed(1);
+        if (maxEl) maxEl.value = (d.max / pesoActual).toFixed(1);
+        if (totalEl) totalEl.textContent = `${minG}–${maxG} g a ${fmtWeightKg(pesoActual, "__corporal__")}`;
+      }
+      return;
+    }
+
     if (minEl) minEl.value = o.min != null ? o.min : "";
     if (maxEl) maxEl.value = o.max != null ? o.max : "";
-    const totalEl = document.getElementById(`macroobj-${key}-total`);
     if (!totalEl) return;
     if (o.min == null && o.max == null) { totalEl.textContent = ""; return; }
     const gkgTxt = o.min != null && o.max != null ? `${fmtGkg(o.min)}–${fmtGkg(o.max)} g/kg`
@@ -6451,6 +6544,21 @@ function updateMacroObjInput(key, bound, val) {
     f.macroObj[key][bound] = n;
   }
   if (f.macroObj[key].min == null && f.macroObj[key].max == null) delete f.macroObj[key];
+  saveFisico(f);
+  renderMacroObjSettings();
+  renderMacrosCard();
+}
+// Las kcal objetivo del día. Vaciar el campo devuelve los carbos a mano: no
+// se borra lo que hubiera tecleado antes en esa fila, sigue ahí guardado.
+function updateKcalObjInput(val) {
+  const f = getFisico();
+  if (val === "") {
+    delete f.kcalObj;
+  } else {
+    const n = parseFloat(val);
+    if (!isFinite(n) || n <= 0) { showToast("Valor inválido"); renderMacroObjSettings(); return; }
+    f.kcalObj = n;
+  }
   saveFisico(f);
   renderMacroObjSettings();
   renderMacrosCard();
